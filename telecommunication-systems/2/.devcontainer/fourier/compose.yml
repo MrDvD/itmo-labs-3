@@ -1,0 +1,17 @@
+services:
+  fourier:
+    build:
+      context: ..
+      dockerfile: Containerfile.fourier
+    container_name: fourier
+    command: sleep infinity
+    ports:
+      - "5900:5900"
+    environment:
+      - DISPLAY=${DISPLAY}
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - ../..:/app
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - /tmp/.X11-unix:/tmp/.X11-unix
