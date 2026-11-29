@@ -11,7 +11,7 @@ Xvfb :99 -screen 0 1280x720x24 &
 sleep 1
 export DISPLAY=:99
 
-x11vnc -display :99 -forever -nopw &
+x11vnc -display :99 -forever -nopw >/dev/null 2>&1 &
 
 LTSPICE_WINDOW_NAME="GenLtSp"
 LTSPICE_EXE_PATH="/root/.wine/drive_c/Program Files/ADI/LTspice/LTspice.exe"
@@ -50,7 +50,7 @@ capture_schema() {
     # open the "Open" dialog and select a schema file
     xdotool key ctrl+o
     echo "Waiting for existing files window..."
-    wait_for xdotool search --sync --onlyvisible --name '^Open an'
+    wait_for xdotool search --onlyvisible --name '^Open an'
     echo "Done waiting!"
     xdotool mousemove --window "$WID" 371 258 click 1
     sleep 0.3
@@ -65,17 +65,21 @@ capture_schema() {
 
     capture_oscillogram
 
-    # exit schema view
-    wait_for xdotool search --sync --onlyvisible --name ".asc]$"
+    # # exit schema view
+    wait_for xdotool search --onlyvisible --name ".asc]$"
     xdotool key Ctrl+w
     # xdotool mousemove --window "$WID" 1272 34 click 1
+    echo -e "\033[31mDone capturing schema and oscillogram for $img_name\033[0m"
 }
 
 capture_oscillogram() {
     xdotool mousemove --window "$WID" 231 66 click 1
-    sleep 0.1
+    wait_for xdotool search --onlyvisible --name ".asc$"
     xdotool mousemove --window "$WID" 1245 131 click 1
-    sleep 0.6
+    wait_for xdotool search --onlyvisible --name ".raw]$"
+    sleep 0.5
+    xdotool key Ctrl+space
+    sleep 0.5
     scrot -a "2,116,1274,574" "osc_$img_name"
 
     # exit oscillogram view
@@ -102,7 +106,7 @@ if [ -n "$WID" ]; then
         sleep 0.05
     done
 
-    echo "Window is resized successfully."
+    echo -e "\033[32mWindow is resized successfully.\033[0m"
 
     capture_schema "schema1.png" 513 193
     capture_schema "schema2.png" 513 212

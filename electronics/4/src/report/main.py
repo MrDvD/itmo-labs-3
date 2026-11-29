@@ -30,5 +30,11 @@ if __name__ == "__main__":
         'oscillograms_paths'
     )
 
+    context = ReportFiller.get_json_data(
+        context,
+        ReportFiller.get_api_url(cfg, 'vax1_endpoint'),
+        'vax1'
+    )
+
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()

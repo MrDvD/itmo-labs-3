@@ -54,6 +54,7 @@ RUN apt-get update && \
         xdotool \
         x11vnc \
         scrot \
+        bc \
         && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 

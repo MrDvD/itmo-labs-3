@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import tempfile
 from typing import Any, Dict
@@ -37,4 +38,17 @@ class ReportFiller:
         new_context = context.copy()
         new_context[key] = paths
         print(paths)
+        return new_context
+
+    @staticmethod
+    def get_json_data(
+        context: Dict[str, Any],
+        url: str,
+        key: str,
+    ) -> Dict[str, Any]:
+        with urllib.request.urlopen(url) as response:
+            data = json.loads(response.read().decode("utf-8"))
+
+        new_context = context.copy()
+        new_context[key] = data
         return new_context
