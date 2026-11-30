@@ -1,8 +1,9 @@
 module main
 (
-	input wire clk, start, done,
-	input shortint a, b,
-	output shortint c
+	input wire clk, start,
+	input reg[15:0] a, b,
+	output reg[15:0] c,
+	output wire done
 );
 	wire sum_start, sum_done;
 	reg[15:0] sum_a, sum_b, sum_c;
@@ -306,17 +307,36 @@ endmodule
 module function_result_testbench;
 	bit clk, start, done;
 	reg [15:0] a, b, c;
+	reg [15:0] idx;
+	
+	reg [15:0] test_data [3][3] = '{
+		'{16'd8, 16'd512, 16'd0},
+		'{16'd4, 16'd49, 16'd1},
+		'{16'd4, 16'd15, 16'd1}
+	};
 	
 	initial begin
-		forever #10 clk = ~clk;
+		idx = -1;
+		#5
+		idx = 0;
 	end
 	
-	initial begin
-		start = 1;
-		a = 8;
-		b = 9;
+	always #10 clk = ~clk;
+	
+	always @(idx) begin		
+		if (idx < 3) begin
+			start = 1;
+			a = test_data[0][idx];
+			b = test_data[1][idx];
+		end
 	end
-
+	
+	always @(posedge done) begin
+		$display("[function_module_testbench] #%0d: expected %0d, actual %0d", idx, test_data[2][idx], c);
+		idx += 1;
+		start = 0;
+	end
+	
 	main test_main(
 		.clk(clk), .start(start), .done(done),
 		.a(a), .b(b), .c(c)
@@ -337,9 +357,13 @@ module summator
 	} state_t;
 	
 	state_t state, state_next;
+	reg [15:0] a_buf, a_buf_next;
+	reg [15:0] b_buf, b_buf_next;
 	
 	always @(posedge clk) begin
 		state <= state_next;
+		a_buf <= a_buf_next;
+		b_buf <= b_buf_next;
 	end
 	
 	always @* begin
@@ -347,16 +371,20 @@ module summator
 		
 		done = 0;
 		c = 0;
+		a_buf_next = a_buf;
+		b_buf_next = b_buf;
 		
 		case (state)
 			IDLE: begin
 				if (start) begin
+					a_buf_next <= a;
+					b_buf_next <= b;
 					state_next = SUMMING;
 				end
 			end
 			
 			SUMMING: begin
-				c = a + b;
+				c = a_buf + b_buf;
 				done = 1;
 				state_next = IDLE;
 			end
@@ -797,27 +825,27 @@ module function_result
 			end
 			
 			SQRT_BEGIN: begin
-				x_sqrt_arg = a;
+				x_sqrt_arg = b;
 				start_sqrt = 1;
 				state_next = SQRT_WAIT;
 			end
 			
 			SQRT_WAIT: begin
 				if (done_sqrt) begin
-					a_buf_next = a;
+					b_buf_next = y_sqrt_res;
 					state_next = CBRT_BEGIN;
 				end
 			end
 			
 			CBRT_BEGIN: begin
-				x_cbrt_arg = b;
+				x_cbrt_arg = a;
 				start_cbrt = 1;
 				state_next = CBRT_WAIT;
 			end
 			
 			CBRT_WAIT: begin
 				if (done_cbrt) begin
-					b_buf_next = b;
+					a_buf_next = y_cbrt_res;
 					state_next = ADD_BEGIN;
 				end
 			end
