@@ -21,7 +21,7 @@
     
     \node[preparation, anchor=north] (init_res) at ([yshift=-\nodegap]init_ctr.south) {$part\_res = 0$};
     
-    \node[decision, anchor=north] (dec_ctr) at ([yshift=-\nodegap]init_res.south) {$ctr < N-1$};
+    \node[decision, anchor=north] (dec_ctr) at ([yshift=-\nodegap]init_res.south) {$ctr < N$};
     
     \node[decision, anchor=north] (dec_bit) at ([yshift=-\nodegap]dec_ctr.south) {$b[ctr] = 1?$};
     
