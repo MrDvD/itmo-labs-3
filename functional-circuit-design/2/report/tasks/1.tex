@@ -81,9 +81,27 @@
 Граф переходов для модуля сумматора представлен на рисунке \ref{fig:adder_fsm}.
 
 \begin{figure}[h]
+    \centering
+    \begin{tikzpicture}[
+        ->, 
+        >=Stealth, 
+        node distance=1.80cm and 2.2cm, 
+        thick, 
+        state/.style={circle, draw, minimum size=1.4cm, align=center, font=\scriptsize}
+    ]
+
+    \node[state, accepting] (IDLE) {IDLE};
+    \node[state, right=of IDLE] (SUMMING) {SUMMING};
+
+    \path
+        (IDLE)    edge [bend left=25] node[above, font=\footnotesize, fill=white, fill opacity=0.8] {\texttt{start}} (SUMMING)
+                  edge [loop above] node[above, font=\footnotesize] {\texttt{\textasciitilde start}} (IDLE)
+
+        (SUMMING) edge [bend left=25] (IDLE);
+
+    \end{tikzpicture}
     \caption{Граф переходов для модуля сумматора.}
     \label{fig:adder_fsm}
-    \centering
 \end{figure}
 
 Код модуля сумматора представлен в листинге \ref{lst:summer} приложения \ref{app:listings}.
@@ -93,9 +111,44 @@
 Граф переходов для модуля умножителя представлен на рисунке \ref{fig:multiplier_fsm}.
 
 \begin{figure}[h]
+    \centering
+    \begin{tikzpicture}[
+        ->, 
+        >=Stealth, 
+        node distance=1.6cm and 1.8cm, 
+        thick, 
+        state/.style={circle, draw, minimum size=1.4cm, align=center, font=\scriptsize}
+    ]
+
+    \node[state, accepting] (IDLE) {IDLE};
+    \node[state, below=of IDLE] (INIT_VARS) {INIT\_VARS};
+    \node[state, right=of INIT_VARS] (BRANCH_CTR) {BRANCH\_CTR};
+    \node[state, below=of BRANCH_CTR] (BRANCH_SUM) {BRANCH\_SUM};
+    \node[state, right=3cm of BRANCH_SUM] (DO_SUM) {DO\_SUM};
+    \node[state, left=of BRANCH_SUM] (INC_CTR) {INC\_CTR};
+    \node[state, above=of BRANCH_CTR] (WRITE_RES) {WRITE\_RES};
+
+    \path
+        (IDLE)       edge node[right, font=\footnotesize, fill=white, fill opacity=0.8] {\texttt{start}} (INIT_VARS)
+                     edge [loop above] node[above, font=\footnotesize] {\texttt{\textasciitilde start}} (IDLE)
+
+        (INIT_VARS)  edge (BRANCH_CTR)
+
+        (BRANCH_CTR) edge node[right, font=\footnotesize] {\texttt{ctr < 15}} (BRANCH_SUM)
+                     edge node[right, font=\footnotesize] {\texttt{ctr >= 15}} (WRITE_RES)
+
+        (BRANCH_SUM) edge node[above, font=\footnotesize] {\texttt{b[ctr] == 1'b1}} (DO_SUM)
+                     edge [bend right=25] node[above, font=\footnotesize] {\texttt{b[ctr] == 0}} (INC_CTR)
+
+        (DO_SUM)     edge [bend left=35] (INC_CTR)
+
+        (INC_CTR)    edge [bend left=25] (BRANCH_CTR)
+
+        (WRITE_RES)  edge [bend right=30] (IDLE);
+
+    \end{tikzpicture}
     \caption{Граф переходов для модуля умножителя.}
     \label{fig:multiplier_fsm}
-    \centering
 \end{figure}
 
 Код модуля умножителя представлен в листинге \ref{lst:multiplier} приложения \ref{app:listings}.
@@ -105,9 +158,48 @@
 Граф переходов для модуля квадратного корня представлен на рисунке \ref{fig:sqrt_fsm}.
 
 \begin{figure}[h]
-    \caption{Граф переходов для модуля квадратного корня.}
-    \label{fig:sqrt_fsm}
     \centering
+    \begin{tikzpicture}[
+        ->, 
+        >=Stealth, 
+        node distance=1.6cm and 1.8cm, 
+        thick, 
+        state/.style={circle, draw, minimum size=1.4cm, align=center, font=\scriptsize}
+    ]
+
+    \node[state, accepting] (IDLE) {IDLE};
+    \node[state, below=of IDLE] (EXTRACT) {EXTRACT};
+    \node[state, left=of EXTRACT] (BRANCH_M) {BRANCH\_M};
+    \node[state, below=of EXTRACT] (BRANCH_X) {BRANCH\_X};
+    \node[state, left=of BRANCH_X] (SUB_BEGIN) {SUB\_BEGIN};
+    \node[state, left=of SUB_BEGIN] (SUB_WAIT) {SUB\_WAIT};
+    \node[state, above=of SUB_WAIT] (END_BRANCH) {END\_BRANCH};
+    \node[state, above=of BRANCH_M] (DONE) {DONE};
+
+    \path
+        (IDLE)       edge [bend left=20] node[above, font=\footnotesize, fill=white, fill opacity=0.8] {\texttt{start}} (BRANCH_M)
+                     edge [loop above] node[above, font=\footnotesize] {\texttt{\textasciitilde start}} (IDLE)
+
+        (BRANCH_M)   edge node[above, font=\footnotesize] {\texttt{m != 0}} (EXTRACT)
+                     edge node[right, font=\footnotesize] {\texttt{m == 0}} (DONE)
+
+        (EXTRACT)    edge (BRANCH_X)
+
+        (BRANCH_X)   edge node[above, font=\footnotesize] {\texttt{x\_buf >= b}} (SUB_BEGIN)
+                     edge [bend right=0] node[below right, font=\footnotesize, fill=white, fill opacity=0.8] {\texttt{x\_buf < b}} (END_BRANCH)
+
+        (SUB_BEGIN)  edge (SUB_WAIT)
+
+        (SUB_WAIT)   edge node[left, font=\footnotesize] {\texttt{done\_sub}} (END_BRANCH)
+                     edge [loop left] node[left, font=\footnotesize] {\texttt{\textasciitilde done\_sub}} (SUB_WAIT)
+
+        (END_BRANCH) edge [bend left=5] (BRANCH_M)
+
+        (DONE)       edge [bend right=20] (IDLE);
+
+    \end{tikzpicture}
+    \caption{Граф переходов для модуля извлечения квадратного корня.}
+    \label{fig:sqrt_fsm}
 \end{figure}
 
 Код модуля квадратного корня представлен в листинге \ref{lst:sqrt} приложения \ref{app:listings}.
@@ -117,9 +209,65 @@
 Граф переходов для модуля кубического корня представлен на рисунке \ref{fig:cbrt_fsm}.
 
 \begin{figure}[h]
-    \caption{Граф переходов для модуля кубического корня.}
-    \label{fig:cbrt_fsm}
     \centering
+    \begin{tikzpicture}[
+        ->, 
+        >=Stealth, 
+        node distance=1.6cm and 1.8cm, 
+        thick, 
+        state/.style={circle, draw, minimum size=1.4cm, align=center, font=\scriptsize}
+    ]
+
+    \node[state, accepting] (IDLE) {IDLE};
+    \node[state, left=of IDLE] (DONE) {DONE};
+    \node[state, left=of DONE] (BRANCH_S) {BRANCH\_S};
+    \node[state, below=of BRANCH_S] (SHIFT_Y) {SHIFT\_Y};
+    \node[state, right=of SHIFT_Y] (MUL_3_BEGIN) {MUL\_3\_BEGIN};
+    \node[state, right=of MUL_3_BEGIN] (MUL_3_WAIT) {MUL\_3\_WAIT};
+    \node[state, below=of MUL_3_WAIT] (MUL_SQ_BEGIN) {MUL\_SQ\_BEGIN};
+    \node[state, below=of MUL_SQ_BEGIN] (MUL_SQ_WAIT) {MUL\_SQ\_WAIT};
+    \node[state, below=of MUL_SQ_WAIT] (FINISH_B) {FINISH\_B};
+    \node[state, left=2cm of FINISH_B] (BRANCH_X) {BRANCH\_X};
+    \node[state, above=of BRANCH_X] (SUB_BEGIN) {SUB\_BEGIN};
+    \node[state, left=of SUB_BEGIN] (SUB_WAIT) {SUB\_WAIT};
+    \node[state, below=of SUB_WAIT] (END_BRANCH) {END\_BRANCH};
+
+    \path
+        (IDLE)         edge [bend right=30] node[right, font=\footnotesize, fill=white, fill opacity=0.8] {\texttt{start}} (BRANCH_S)
+                       edge [loop above] node[above, font=\footnotesize] {\texttt{\textasciitilde start}} (IDLE)
+
+        (BRANCH_S)     edge node[right, font=\footnotesize] {\texttt{s > -3}} (SHIFT_Y)
+                       edge node[above,font=\footnotesize] {\texttt{s <= -3}} (DONE)
+
+        (SHIFT_Y)      edge (MUL_3_BEGIN)
+
+        (MUL_3_BEGIN)  edge (MUL_3_WAIT)
+
+        (MUL_3_WAIT)   edge node[left, font=\footnotesize] {\texttt{done\_mul}} (MUL_SQ_BEGIN)
+                       edge [loop above] node[left, font=\footnotesize] {\texttt{\textasciitilde done\_mul}} (MUL_3_WAIT)
+
+        (MUL_SQ_BEGIN) edge (MUL_SQ_WAIT)
+
+        (MUL_SQ_WAIT)  edge node[left, font=\footnotesize] {\texttt{done\_mul}} (FINISH_B)
+                       edge [loop left] node[above, pos=.8, font=\footnotesize] {\texttt{\textasciitilde done\_mul}} (MUL_SQ_WAIT)
+
+        (FINISH_B)     edge (BRANCH_X)
+
+        (BRANCH_X)     edge node[right, font=\footnotesize] {\texttt{x >= b\_buf}} (SUB_BEGIN)
+                       edge [bend left=45] node[pos=.5, font=\footnotesize, fill=white, fill opacity=0.8] {\texttt{x < b\_buf}} (END_BRANCH)
+
+        (SUB_BEGIN)    edge (SUB_WAIT)
+
+        (SUB_WAIT)     edge node[right, font=\footnotesize] {\texttt{done\_sub}} (END_BRANCH)
+                       edge [loop above] node[above, font=\footnotesize] {\texttt{\textasciitilde done\_sub}} (SUB_WAIT)
+
+        (END_BRANCH)   edge [bend left=25] (BRANCH_S)
+
+        (DONE)         edge (IDLE);
+
+    \end{tikzpicture}
+    \caption{Граф переходов для модуля извлечения кубического корня.}
+    \label{fig:cbrt_fsm}
 \end{figure}
 
 Код модуля кубического корня представлен в листинге \ref{lst:cbrt} приложения \ref{app:listings}.

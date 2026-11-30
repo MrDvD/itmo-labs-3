@@ -9,6 +9,7 @@ clean:
 	# clean project compiled files
 	find . -name "*.compiled.*" -delete
 pdf: clean
+	@python3 src/main.py || exit 1; \
 	cd "${report_dir}"; \
 	xelatex --shell-escape -interaction=nonstopmode "${report_name}"; \
 	xelatex --shell-escape -interaction=nonstopmode "${report_name}"
