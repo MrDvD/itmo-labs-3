@@ -1,0 +1,152 @@
+\subsection{Многотактная схема вычисления функции}
+
+\subsubsection{Постановка задачи}
+
+Для вычисления значения функции \eqref{eq:func} необходимо произвести три арифметические операции:
+\begin{itemize}
+    \item вычисление кубического корня числа $a$;
+    \item вычисление квадратного корня числа $b$;
+    \item суммирование результатов двух предыдущих операций.
+\end{itemize}
+
+Все перечисленные операции были реализованы в разделе \ref{sec:multi_cycle_modules}.
+
+Дополним граф зависимости модулей, чтобы реализовать вычисление функции. Результат представлен на рисунке \ref{fig:module_dependencies_function}.
+
+\begin{figure}[h]
+    \centering
+    \begin{tikzpicture}[
+        fsm/.style={
+            draw, rectangle, thick, fill=blue!10, 
+            minimum width=4cm, minimum height=1cm, 
+            align=center, rounded corners
+        },
+        module/.style={
+            draw, rectangle, thick, fill=green!10, 
+            minimum width=3.5cm, minimum height=1.2cm, 
+            align=center
+        },
+        resource/.style={
+            draw, rectangle, thick, fill=orange!15, 
+            minimum width=3.5cm, minimum height=1cm, 
+            align=center
+        },
+        data/.style={
+            -{Stealth[scale=1.2]}, thick, draw=black
+        },
+        node distance=1.5cm and 1.5cm
+    ]
+
+    % --- Узлы ---
+    
+    % Управляющий автомат
+    \node[fsm] (fsm) {Модуль\\ результата функции};
+
+    % Модули алгоритмов
+    \node[module, below=1cm of fsm, xshift=-2.5cm] (cbrt) {Модуль\\кубического корня};
+    \node[module, below=1cm of fsm, xshift=2.5cm] (sqrt) {Модуль\\квадратного корня};
+
+    % Общие аппаратные ресурсы
+    \node[resource, below=3cm of fsm] (adder) {Модуль сумматора};
+    \node[resource, below=3cm of fsm, xshift=-5cm] (mult)  {Модуль умножителя};
+
+    % --- Связи ---
+
+    \draw[data] (fsm) -- (cbrt);
+    \draw[data] (fsm) -- (sqrt);
+    \draw[data] (fsm) -- (adder);
+
+    \draw[data] (cbrt) -- (adder);
+    \draw[data] (sqrt) -- (adder);
+    \draw[data] (cbrt) -- (mult);
+    \end{tikzpicture}
+    \caption{Граф зависимости модулей для вычисления функции.}
+    \label{fig:module_dependencies_function}
+\end{figure}
+
+Как можно заметить, модуль сумматора является общим для модулей вычисления кубического и квадратного корней, а также для модуля результата функции. То есть для корректной работы модулей необходимо поставить мультиплексор на вход сумматора, чтобы выбирать, какой из модулей будет использовать его в данный момент времени. В заданных алгоритмах вычисления отсутствует конкуренция за использование модуля сумматора, поэтому реализация сложной логики управления сумматором не требуется.
+
+\subsubsection{Модуль результата функции}
+
+Граф переходов для модуля результата функции представлен на рисунке \ref{fig:func_result_fsm}.
+
+\begin{figure}[h]
+    \centering
+    \begin{tikzpicture}[
+        ->, 
+        >=Stealth, 
+        node distance=1.6cm and 1.8cm, 
+        thick, 
+        state/.style={circle, draw, minimum size=1.4cm, align=center, font=\scriptsize}
+    ]
+
+    \node[state, accepting] (IDLE) {IDLE};
+    \node[state, right=of IDLE] (SQRT_BEGIN) {SQRT\_BEGIN};
+    \node[state, below=of SQRT_BEGIN] (SQRT_WAIT) {SQRT\_WAIT};
+    \node[state, below=of SQRT_WAIT] (CBRT_BEGIN) {CBRT\_BEGIN};
+    \node[state, below=of CBRT_BEGIN] (CBRT_WAIT) {CBRT\_WAIT};
+    \node[state, left=of CBRT_WAIT] (ADD_BEGIN) {ADD\_BEGIN};
+    \node[state, above=of ADD_BEGIN] (ADD_WAIT) {ADD\_WAIT};
+
+    \path
+        (IDLE)       edge node[above, font=\footnotesize] {\texttt{start}} (SQRT_BEGIN)
+                     edge [loop left] node[above, pos=.8, font=\footnotesize] {\texttt{\textasciitilde start}} (IDLE)
+
+        (SQRT_BEGIN) edge (SQRT_WAIT)
+
+        (SQRT_WAIT) edge node[right, font=\footnotesize] {\texttt{done\_sqrt}} (CBRT_BEGIN)
+                     edge [loop left] node[above, pos=.8, font=\footnotesize] {\texttt{\textasciitilde done\_sqrt}} (SQRT_WAIT)
+
+        (CBRT_BEGIN) edge (CBRT_WAIT)
+
+        (CBRT_WAIT)  edge node[above, font=\footnotesize] {\texttt{done\_cbrt}} (ADD_BEGIN)
+                     edge [loop right] node[above, pos=.2, font=\footnotesize] {\texttt{\textasciitilde done\_cbrt}} (CBRT_WAIT)
+
+        (ADD_BEGIN) edge (ADD_WAIT)
+
+        (ADD_WAIT)   edge [bend left=25] node[right, font=\footnotesize] {\texttt{done\_add}} (IDLE)
+                     edge [loop left] node[above, pos=.8, font=\footnotesize] {\texttt{\textasciitilde done\_add}} (ADD_WAIT);
+
+    \end{tikzpicture}
+    \caption{Граф переходов для модуля результата функции.}
+    \label{fig:func_result_fsm}
+\end{figure}
+
+Код модуля результата функции представлен в листинге \ref{lst:func_result} приложения \ref{app:listings}.
+
+\subsubsection{Область допустимых значений функции}
+
+Область допустимых значений функции \eqref{eq:func} ограничена областью допустимых значений квадратного и кубического корней, а также допустимым множеством входных аргументов.
+
+Поскольку входные и выходные аргументы функции --- 16-разрядные беззнаковые числа, то ввод и обработка отрицательных чисел не предусмотрен. Из этого в первом приближении имеем следующее:
+\[
+    \begin{cases}
+        a\in[0,2^{16})\\
+        b\in[0,2^{16})
+    \end{cases}\implies
+    \begin{cases}
+        \sqrt[3]{a}\in\left[0,\left\lfloor\left(2\right)^{\frac{16}{3}}\right\rfloor\right)\\
+        \sqrt{b}\in\left[0,2^8\right)
+    \end{cases}\implies
+    0\leq f(a,b)<\left\lfloor\left(2\right)^{\frac{16}{3}}\right\rfloor+2^8<2^9\\
+\]
+
+Это означает, что результат функции $f(a,b)$ может быть представлен 9-разрядным беззнаковым числом, а значит, переполнения при вычислении суммы не произойдёт.
+
+Однако аргументы функции подаются также в другие модули --- их области допустимых значений будут разобраны не аналитически, а с помощью скрипта Python.
+
+Методика проверки проста: каждый модуль рассматривается как чёрный ящик, на вход которого подаются все возможные значения единственного аргумента. Если результат работы модуля не соответствует ожидаемому, то аргумент исключается из области допустимых значений. 
+
+Описанный метод реализован в скрипте, который представлен в листинге \ref{lst:func_domain} приложения \ref{app:domain}. Результирующая область допустимых значений представлена на рисунке \ref{fig:function_domain}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ function_domain_path }}
+    \caption{Область допустимых значений функции $f(a,b)$.}
+    \label{fig:function_domain}
+\end{figure}
+
+Таким образом, область допустимых значений функции выражается так:
+\[
+    D(f)=\left\{(a,b) \mid (a,b)\in [0, 2^{16} - 1]\times [0, 2^{16} - 1] \right\}
+\]
