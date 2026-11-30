@@ -18,14 +18,7 @@ if __name__ == "__main__":
         'function_domain_path': os.path.relpath(function_domain_path, 'report'),
     }
 
-    ReportFiller.plot_function_domain(function_domain_path, 1)
-
-
-    f = Functions(16)
-    print(f.f(b'\x00\x01', b'\x00\x02'))   # this will raise ValueError
-    print(f.f(b'\xFF\xFF', b'\xFF\xFF'))   # this will return a valid result
-
-    # exit(1)
+    ReportFiller.plot_function_domain(function_domain_path)
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()

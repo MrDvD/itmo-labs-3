@@ -9,6 +9,7 @@
 *.compiled.*
 
 temp/
+pics/
 __pycache__/
 _minted/
 
