@@ -15,3 +15,7 @@ podman run --rm -it \
     --device=/dev/dri:/dev/dri \
     --security-opt seccomp=unconfined \
     quartus
+
+    # --device=/dev/bus/usb:/dev/bus/usb \
+    # --group-add keep-groups \
+    # --userns=keep-id \

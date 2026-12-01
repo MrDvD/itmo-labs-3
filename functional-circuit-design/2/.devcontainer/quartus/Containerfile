@@ -1,4 +1,4 @@
-FROM ubuntu:latest
+FROM debian:latest
 
 COPY QuartusLiteSetup-21.1.1.850-linux.run /tmp/
 

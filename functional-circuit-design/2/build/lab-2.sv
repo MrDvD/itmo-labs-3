@@ -3,7 +3,9 @@ module main
 	input wire clk, start,
 	input reg[15:0] a, b,
 	output reg[15:0] c,
-	output wire done
+	output wire done,
+	output reg [7:0] seg_sel,
+	output reg [7:0] seg_data
 );
 	wire sum_start, sum_done;
 	reg[15:0] sum_a, sum_b, sum_c;
@@ -21,6 +23,19 @@ module main
 	
 	reg[15:0] sqrt_x, sqrt_y;
 	reg[15:0] cbrt_x, cbrt_y;
+	
+	reg[15:0] result_buf, result_buf_next;
+	
+	always @(posedge clk) begin
+		result_buf <= result_buf_next;
+	end
+	
+	always @* begin
+		result_buf_next = result_buf;
+		if (done) begin
+			result_buf_next = c;
+		end
+	end
 	
 	summator sum_instance(
 		.clk(clk),
@@ -92,6 +107,12 @@ module main
 		.start1(sum_start1), .start2(sum_start2), .start3(sum_start3),
 		.a(sum_a), .b(sum_b),
 		.start(sum_start)
+	);
+	
+	seg_indicator inds(
+		.result(result_buf),
+		.seg_sel(seg_sel),
+		.seg_data(seg_data)
 	);
 endmodule
 
@@ -899,5 +920,82 @@ module multiplexer
 			b = b3;
 			start = start3;
 		end
+	end
+endmodule
+
+module seg_indicator
+(
+	input wire clk,
+	input reg [15:0] result,
+	output reg [7:0] seg_sel,
+	output reg [7:0] seg_data
+);
+	typedef enum bit [3:0] {
+		HIGH_DIGIT,
+		MID_DIGIT,
+		LOW_DIGIT
+	} state_t;
+	
+	state_t state, state_next;
+	reg [3:0] current_digit;
+	
+	always @(posedge clk) begin
+		state <= state_next;
+	end
+	
+	always @* begin
+		seg_sel = 8'b0;
+		state_next = state;
+		
+		case (state)
+			LOW_DIGIT: begin
+				seg_sel = 8'b11111110;
+				current_digit = 4'(result % 16'd10);
+				state_next = MID_DIGIT;
+			end
+			
+			MID_DIGIT: begin
+				seg_sel = 8'b11111101;
+				current_digit = 4'((result / 16'd10) % 16'd10);
+				state_next = HIGH_DIGIT;
+			end
+			
+			HIGH_DIGIT: begin
+				seg_sel = 8'b11111011;
+				current_digit = 4'((result / 16'd100) % 16'd10);
+				state_next = LOW_DIGIT;
+			end
+			
+			default: begin
+				state_next = LOW_DIGIT;
+			end
+		endcase
+	end
+	
+	decode_digit decoder(
+		.digit(current_digit),
+		.seg_data(seg_data)
+	);
+endmodule
+
+module decode_digit
+(
+	input reg [3:0] digit,
+	output reg [7:0] seg_data
+);
+	always @* begin
+		case (digit)
+			4'd0: seg_data = 7'b0000001;
+			4'd1: seg_data = 7'b1001111;
+			4'd2: seg_data = 7'b0010010;
+			4'd3: seg_data = 7'b0000110;
+			4'd4: seg_data = 7'b1001100;
+			4'd5: seg_data = 7'b0100100;
+			4'd6: seg_data = 7'b0000000;
+			4'd7: seg_data = 7'b0001111;
+			4'd8: seg_data = 7'b0000000;
+			4'd9: seg_data = 7'b0000100;
+			default: seg_data = 8'b1111111;
+		endcase
 	end
 endmodule
