@@ -4,7 +4,6 @@ from lib.artifacts import ArtifactsFiller
 from typing import Any, Dict
 
 from lib.report import ReportFiller
-from lib.functions import Functions
 
 if __name__ == "__main__":
     cfg = config.load('config.yml')
@@ -16,6 +15,7 @@ if __name__ == "__main__":
 
     context: Dict[str, Any] = {
         'function_domain_path': os.path.relpath(function_domain_path, 'report'),
+        'experiment': cfg['experiment'],
     }
 
     ReportFiller.plot_function_domain(function_domain_path)

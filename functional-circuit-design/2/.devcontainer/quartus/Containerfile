@@ -61,7 +61,11 @@ RUN dpkg --add-architecture i386 && \
     apt-get update && \
     apt-get install -y --no-install-recommends \
         libxft2:i386 \
-        libxext6:i386 && \
+        libxext6:i386 \
+        libncurses6:i386 \
+        libstdc++6:i386 \
+        libxtst6:i386 \
+        && \
     rm -rf /var/lib/apt/lists/*
 
 # Permanently add ModelSim bin to the system PATH environment variable

@@ -1,3 +1,5 @@
+`timescale 1ns / 1ps
+
 module main
 (
 	input wire clk, start,
@@ -121,10 +123,10 @@ module sum_module_testbench;
 	reg [15:0] a, b, c;
 	reg [15:0] idx;
 	
-	shortint test_data [3][4] = '{
-		'{16'd2, 16'd0, 16'd8, 16'd0},
-		'{16'd2, 16'd6, 16'd9, 16'd0},
-		'{16'd4, 16'd6, 16'd17, 16'd0}
+	reg [15:0] test_data [3][10] = '{
+		'{16'd2, 16'd0, 16'd8, 16'd0, 16'd65534, 16'd0, 16'd1, 16'd2346, 16'd32767, 16'd32768},
+		'{16'd2, 16'd6, 16'd9, 16'd0, 16'd1, 16'd65535, 16'd0, 16'd8793, 16'd100, 16'd65436},
+		'{16'd4, 16'd6, 16'd17, 16'd0, 16'd65535, 16'd65535, 16'd1, 16'd11139, 16'd32767, 16'd32768}
 	};
 	
 	initial begin
@@ -136,7 +138,7 @@ module sum_module_testbench;
 	always #10 clk = ~clk;
 	
 	always @(idx) begin
-		if (idx < 4) begin
+		if (idx < 10) begin
 			start = 1;
 			a = test_data[0][idx];
 			b = test_data[1][idx];
@@ -164,12 +166,12 @@ module multiply_module_testbench;
 	reg [15:0] idx;
 	reg [31:0] c;
 	
-	reg[15:0] test_args [2][4] = '{
-		'{16'd2, 16'd0, 16'd8, 16'd65535},
-		'{16'd2, 16'd6, 16'd9, 16'd65535}
+	reg[15:0] test_args [2][10] = '{
+		'{16'd2, 16'd0, 16'd8, 16'd65535, 16'd1, 16'd10, 16'd255, 16'd32768, 16'd1234, 16'd65535},
+		'{16'd2, 16'd6, 16'd9, 16'd65535, 16'd1, 16'd100, 16'd256, 16'd2, 16'd5678, 16'd1}
 	};
 	
-	reg[31:0] test_outs [4] = '{32'd4, 32'd0, 32'd72, 32'd4294836225};
+	reg[31:0] test_outs [10] = '{32'd4, 32'd0, 32'd72, 32'd4294836225, 32'd1, 32'd1000, 32'd65280, 32'd65536, 32'd7006652, 32'd65535};
 	
 	initial begin
 		idx = -1;
@@ -180,7 +182,7 @@ module multiply_module_testbench;
 	always #10 clk = ~clk;
 	
 	always @(idx) begin
-		if (idx < 4) begin
+		if (idx < 10) begin
 			start = 1;
 			a = test_args[0][idx];
 			b = test_args[1][idx];
@@ -330,10 +332,10 @@ module function_result_testbench;
 	reg [15:0] a, b, c;
 	reg [15:0] idx;
 	
-	reg [15:0] test_data [3][3] = '{
-		'{16'd8, 16'd512, 16'd0},
-		'{16'd4, 16'd49, 16'd1},
-		'{16'd4, 16'd15, 16'd1}
+	reg [15:0] test_data [3][10] = '{
+		'{16'd8, 16'd512, 16'd0, 16'd65535, 16'd65535, 16'd27, 16'd1, 16'd1000, 16'd2, 16'd65535},
+		'{16'd4, 16'd49, 16'd1, 16'd65535, 16'd0, 16'd16, 16'd0, 16'd10000, 16'd2, 16'd1},
+		'{16'd4, 16'd15, 16'd1, 16'd295, 16'd40, 16'd7, 16'd1, 16'd110, 16'd2, 16'd41}
 	};
 	
 	initial begin
@@ -345,7 +347,7 @@ module function_result_testbench;
 	always #10 clk = ~clk;
 	
 	always @(idx) begin		
-		if (idx < 3) begin
+		if (idx < 10) begin
 			start = 1;
 			a = test_data[0][idx];
 			b = test_data[1][idx];

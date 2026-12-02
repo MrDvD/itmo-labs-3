@@ -4,7 +4,7 @@ report_name := $(shell yq eval '.report.name' config.yml)
 clean:
 	# clean LaTeX artifacts
 	@for file_ext in "*.pdf" "*.aux" "*.log" "*.toc" "*.out" "*.bbl" "*.blg" "*.bcf" "*.run.xml"; do \
-		find $(report_dir) -name "$${file_ext}" -delete; \
+		find $(report_dir) -name "$${file_ext}" -not -path "*/resources/*" -delete; \
 	done
 	# clean project compiled files
 	find . -name "*.compiled.*" -delete
