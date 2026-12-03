@@ -12,8 +12,10 @@ podman run --rm -it \
     --env="DISPLAY=$DISPLAY" \
     --volume="/tmp/.X11-unix:/tmp/.X11-unix" \
     --volume="../../build:/build" \
-    --device=/dev/dri:/dev/dri \
-    --security-opt seccomp=unconfined \
+    --device=/dev/dri \
+    --device=/dev/bus/usb \
+    --userns=keep-id:uid=1000,gid=1000 \
+    --group-add keep-groups \
     quartus
 
     # --device=/dev/bus/usb:/dev/bus/usb \

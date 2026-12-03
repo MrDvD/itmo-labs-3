@@ -60,10 +60,8 @@ set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS INPUT TRI-STATED"
 set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"
 
-set_location_assignment PIN_E1 -to CLK
 set_location_assignment PIN_N13 -to RST_N
 
-set_location_assignment PIN_M15 -to KEY2_N
 set_location_assignment PIN_M16 -to KEY3_N
 set_location_assignment PIN_E16 -to KEY4_N
 
@@ -72,23 +70,7 @@ set_location_assignment PIN_F9 -to LED[2]
 set_location_assignment PIN_C9 -to LED[1]
 set_location_assignment PIN_D9 -to LED[0]
 
-set_location_assignment PIN_R16 -to SEG_DATA[0]
-set_location_assignment PIN_N15 -to SEG_DATA[1]
-set_location_assignment PIN_N12 -to SEG_DATA[2]
-set_location_assignment PIN_P15 -to SEG_DATA[3]
-set_location_assignment PIN_T15 -to SEG_DATA[4]
-set_location_assignment PIN_P16 -to SEG_DATA[5]
-set_location_assignment PIN_N16 -to SEG_DATA[6]
-set_location_assignment PIN_R14 -to SEG_DATA[7]
 
-set_location_assignment PIN_D1 -to SEG_SEL[0]
-set_location_assignment PIN_E6 -to SEG_SEL[1]
-set_location_assignment PIN_M11 -to SEG_SEL[2]
-set_location_assignment PIN_P11 -to SEG_SEL[3]
-set_location_assignment PIN_N11 -to SEG_SEL[4]
-set_location_assignment PIN_M10 -to SEG_SEL[5]
-set_location_assignment PIN_P9 -to SEG_SEL[6]
-set_location_assignment PIN_N9 -to SEG_SEL[7]
 
 set_location_assignment PIN_P1 -to GPIO_0_input_pullup[0]
 set_location_assignment PIN_R1 -to GPIO_0_input_pullup[1]
@@ -222,4 +204,22 @@ set_global_assignment -name EDA_TEST_BENCH_FILE "lab-2.sv" -section_id sum_modul
 set_global_assignment -name EDA_TEST_BENCH_FILE "lab-2.sv" -section_id multiply_module_testbench
 set_global_assignment -name EDA_TEST_BENCH_FILE "lab-2.sv" -section_id sqrt_module_testbench
 set_global_assignment -name EDA_TEST_BENCH_FILE "lab-2.sv" -section_id cbrt_module_testbench
+set_location_assignment PIN_E1 -to clk
+set_location_assignment PIN_R16 -to seg_data[7]
+set_location_assignment PIN_R14 -to seg_data[0]
+set_location_assignment PIN_N16 -to seg_data[1]
+set_location_assignment PIN_P16 -to seg_data[2]
+set_location_assignment PIN_T15 -to seg_data[3]
+set_location_assignment PIN_P15 -to seg_data[4]
+set_location_assignment PIN_N12 -to seg_data[5]
+set_location_assignment PIN_N15 -to seg_data[6]
+set_location_assignment PIN_N9 -to seg_sel[0]
+set_location_assignment PIN_P9 -to seg_sel[1]
+set_location_assignment PIN_M10 -to seg_sel[2]
+set_location_assignment PIN_N11 -to seg_sel[3]
+set_location_assignment PIN_P11 -to seg_sel[4]
+set_location_assignment PIN_M11 -to seg_sel[5]
+set_location_assignment PIN_E6 -to seg_sel[6]
+set_location_assignment PIN_D1 -to seg_sel[7]
+set_location_assignment PIN_M15 -to start
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top

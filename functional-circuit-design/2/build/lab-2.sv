@@ -83,7 +83,7 @@ module main
 	);
 	function_result fn_instance(
 		.clk(clk),
-		.start(start),
+		.start(~start),
 		.done(done),
 		.a(a), .b(b),
 		.c(c),
@@ -400,8 +400,8 @@ module summator
 		case (state)
 			IDLE: begin
 				if (start) begin
-					a_buf_next <= a;
-					b_buf_next <= b;
+					a_buf_next = a;
+					b_buf_next = b;
 					state_next = SUMMING;
 				end
 			end
@@ -940,13 +940,21 @@ module seg_indicator
 	
 	state_t state, state_next;
 	reg [3:0] current_digit;
+	reg [15:0] div_counter = 0;
+	wire mux_clk;
+	
+	assign mux_clk = div_counter[15];
 	
 	always @(posedge clk) begin
+		div_counter <= div_counter + 1;
+	end
+	
+	always @(posedge mux_clk) begin
 		state <= state_next;
 	end
 	
 	always @* begin
-		seg_sel = 8'b0;
+		seg_sel = 8'b11111111;
 		state_next = state;
 		
 		case (state)
@@ -987,17 +995,17 @@ module decode_digit
 );
 	always @* begin
 		case (digit)
-			4'd0: seg_data = 7'b0000001;
-			4'd1: seg_data = 7'b1001111;
-			4'd2: seg_data = 7'b0010010;
-			4'd3: seg_data = 7'b0000110;
-			4'd4: seg_data = 7'b1001100;
-			4'd5: seg_data = 7'b0100100;
-			4'd6: seg_data = 7'b0000000;
-			4'd7: seg_data = 7'b0001111;
-			4'd8: seg_data = 7'b0000000;
-			4'd9: seg_data = 7'b0000100;
-			default: seg_data = 8'b1111111;
+			4'd0: seg_data = 8'b1100_0000;
+			4'd1: seg_data = 8'b1111_1001;
+			4'd2: seg_data = 8'b1010_0100;
+			4'd3: seg_data = 8'b1011_0000;
+			4'd4: seg_data = 8'b1001_1001;
+			4'd5: seg_data = 8'b1001_0010;
+			4'd6: seg_data = 8'b1000_0010;
+			4'd7: seg_data = 8'b1111_1000;
+			4'd8: seg_data = 8'b1000_0000;
+			4'd9: seg_data = 8'b1001_0000;
+			default: seg_data = 8'b11111111;
 		endcase
 	end
 endmodule
