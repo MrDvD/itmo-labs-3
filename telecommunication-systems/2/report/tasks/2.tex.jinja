@@ -1,3 +1,79 @@
 \subsection{Определение максимально допустимых уровней шумов, рассинхронизации и затухания}
+\label{sec:max-levels}
 
-\dots
+Для определения \textit{максимально допустимого уровня шумов}, при котором исходное сообщение передается без ошибок, выполним следующие шаги:
+\begin{enumerate}
+    \item Установим максимально допустимую полосу пропускания канала связи.
+    \item Установим уровни рассинхронизации и граничного напряжения в нулевое значение.
+    \item Начнем изменять уровень шумов и определять граничное значение согласно требованию.
+\end{enumerate}
+
+Результат выполнения шагов представлен в таблице \ref{tab:max-levels} и на рисунке \ref{fig:max-noise-level}.
+
+\begin{figure}[h]
+\centering
+% \includegraphics[width=0.8\textwidth]{max_noise_level.png}
+\caption{Графическое представление результатов определения максимально допустимого уровня шумов.}
+\label{fig:max-noise-level}
+\end{figure}
+
+Для определения \textit{максимально допустимого уровня рассинхронизации}, при котором исходное сообщение передается без ошибок, выполним следующие шаги:
+\begin{enumerate}
+    \item Установим максимально допустимую полосу пропускания канала связи.
+    \item Установим уровни шумов и граничного напряжения в нулевое значение.
+    \item Начнем изменять уровень рассинхронизации и определять граничное значение согласно требованию.
+\end{enumerate}
+
+Результат выполнения шагов представлен в таблице \ref{tab:max-levels} и на рисунке \ref{fig:max-desync-level}.
+
+\begin{figure}[h]
+\centering
+% \includegraphics[width=0.8\textwidth]{max_desync_level.png}
+\caption{Графическое представление результатов определения максимально допустимого уровня рассинхронизации.}
+\label{fig:max-desync-level}
+\end{figure}
+
+Для определения \textit{максимально допустимого уровня затухания}, при котором исходное сообщение передается без ошибок, выполним следующие шаги:
+\begin{enumerate}
+    \item Установим максимально допустимую полосу пропускания канала связи.
+    \item Установим уровни шумов и рассинхронизации в нулевое значение.
+    \item Начнем изменять уровень затухания и определять граничное значение согласно требованию.
+\end{enumerate}
+
+Результат выполнения шагов представлен в таблице \ref{tab:max-levels} и на рисунке \ref{fig:max-attenuation-level}.
+
+\begin{figure}[h]
+\centering
+% \includegraphics[width=0.8\textwidth]{max_attenuation_level.png}
+\caption{Графическое представление результатов определения максимально допустимого уровня затухания.}
+\label{fig:max-attenuation-level}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Результаты определения максимально допустимых уровней шумов, рассинхронизации и граничного напряжения.}
+\label{tab:max-levels}
+\begin{tblr}{
+    colspec = {Q[m,l] Q[m,l] Q[m,l]},
+    hlines,
+    vlines,
+    row{1} = {font=\bfseries, bg=gray!15},
+}
+    Метод & Характеристика & Значение \\
+    \SetCell[r=3]{r} NRZ & Максимальный уровень шумов & \VAR{ max_levels.nrz.noise_level } \\
+    & Максимальный уровень рассинхронизации & \VAR{ max_levels.nrz.desync_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels.nrz.attenuation_level } \\
+    \SetCell[r=3]{r} RZ & Максимальный уровень шумов & \VAR{ max_levels.rz.noise_level } \\
+    & Максимальный уровень рассинхронизации & \VAR{ max_levels.rz.desync_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels.rz.attenuation_level } \\
+    \SetCell[r=3]{r} M-II & Максимальный уровень шумов & \VAR{ max_levels.m2.noise_level } \\
+    & Максимальный уровень рассинхронизации & \VAR{ max_levels.m2.desync_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels.m2.attenuation_level } \\
+    \SetCell[r=3]{r} 4B/5B & Максимальный уровень шумов & \VAR{ max_levels['4b5b'].noise_level } \\
+    & Максимальный уровень рассинхронизации & \VAR{ max_levels['4b5b'].desync_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels['4b5b'].attenuation_level } \\
+    \SetCell[r=3]{r} Scrambled & Максимальный уровень шумов & \VAR{ max_levels.scrambled.noise_level } \\
+    & Максимальный уровень рассинхронизации & \VAR{ max_levels.scrambled.desync_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels.scrambled.attenuation_level } \\
+\end{tblr}
+\end{table}

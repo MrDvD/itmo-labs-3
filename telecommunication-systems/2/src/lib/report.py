@@ -29,3 +29,49 @@ class ReportFiller:
         new_context = context.copy()
         new_context[key] = encoding_message
         return new_context
+
+    @staticmethod
+    def measure_min_bandwidth(context: Dict[str, Any]) -> Dict[str, Any]:
+        zeroed_result = {
+            'lower_harmonic': 0,
+            'upper_harmonic': 0,
+            'bandwidth': 0,
+        }
+
+        new_context = context.copy()
+        new_context['min_bandwidth'] = {
+            'nrz': zeroed_result.copy(),
+            'rz': zeroed_result.copy(),
+            'm2': zeroed_result.copy(),
+            '4b5b': zeroed_result.copy(),
+            'scrambled': zeroed_result.copy(),
+        }
+        return new_context
+
+    @staticmethod
+    def measure_max_levels(context: Dict[str, Any]) -> Dict[str, Any]:
+        zeroed_result = {
+            'noise_level': 0,
+            'desync_level': 0,
+            'attenuation_level': 0,
+        }
+        
+        new_context = context.copy()
+        new_context['max_levels'] = {
+            'nrz': zeroed_result.copy(),
+            'rz': zeroed_result.copy(),
+            'm2': zeroed_result.copy(),
+            '4b5b': zeroed_result.copy(),
+            'scrambled': zeroed_result.copy(),
+        }
+        return new_context
+
+    @staticmethod
+    def calculate_real_channel_levels(context: Dict[str, Any]) -> Dict[str, Any]:
+        new_context = context.copy()
+        new_context['real_channel_levels'] = {
+            'noise_level': 0,
+            'desync_level': 0,
+            'threshold_voltage': 0,
+        }
+        return new_context

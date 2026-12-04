@@ -1,3 +1,21 @@
 \subsection{Определение значений уровней шумов, рассинхронизации и граничного напряжения для реального канала связи}
 
-\dots
+Для определения значений уровней шумов, рассинхронизации и граничного напряжения для реального канала связи в данной работе было принято, что они равны средним значениям по всем рассмотренным методам кодирования в разделах \ref{sec:min-bandwidth} и \ref{sec:max-levels}.
+
+В результате были определены следующие значения:
+\begin{table}[h]
+\centering
+\caption{Значения уровней шумов, рассинхронизации и граничного напряжения для реального канала связи.}
+\label{tab:real-channel-levels}
+\begin{tblr}{
+    colspec = {Q[m,l] Q[m,l]},
+    hlines,
+    vlines,
+    row{1} = {font=\bfseries, bg=gray!15},
+}
+    Параметр & Значение \\
+    Уровень шумов & \VAR{ real_channel_levels.noise_level } В \\
+    Уровень рассинхронизации & \VAR{ real_channel_levels.desync_level } В \\
+    Граничное напряжение & \VAR{ real_channel_levels.threshold_voltage } В \\
+\end{tblr}
+\end{table}

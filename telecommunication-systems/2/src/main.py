@@ -36,7 +36,15 @@ if __name__ == "__main__":
         "1100": "11010", "1101": "11011", "1110": "11100", "1111": "11101",
     }
 
-    context = ReportFiller.encode_message(context, cfg['initial_message'], encoding_table, 'encoding_message')
+    context = ReportFiller.encode_message(
+        context,
+        cfg['initial_message'],
+        encoding_table,
+        'encoding_message'
+    )
+    context = ReportFiller.measure_min_bandwidth(context)
+    context = ReportFiller.measure_max_levels(context)
+    context = ReportFiller.calculate_real_channel_levels(context)
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()
