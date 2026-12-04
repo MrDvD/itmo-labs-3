@@ -1,0 +1,66 @@
+{
+    "bagging": {
+        "rmse1": 393.26041853237723,
+        "mape1": 0.001596695052522982,
+        "params1": {
+            "bootstrap": true,
+            "bootstrap_features": false,
+            "estimator": null,
+            "max_features": 1.0,
+            "max_samples": 1.0,
+            "n_estimators": 10,
+            "n_jobs": null,
+            "oob_score": false,
+            "random_state": 42,
+            "verbose": 0,
+            "warm_start": false
+        },
+        "rmse2": 384.2766334702413,
+        "mape2": 0.0017625764025037789,
+        "params2": {
+            "estimator__max_depth": 10,
+            "max_features": 1.0,
+            "max_samples": 1.0,
+            "n_estimators": 10
+        }
+    },
+    "blending": {
+        "rmse_lr": 1.3207573835756377e-12,
+        "mape_lr": 1.717086767547496e-16,
+        "rmse_knn": 956.0387537207951,
+        "mape_knn": 0.08091411467021628,
+        "rmse_dt": 391.15166734359144,
+        "mape_dt": 0.0014909108290782017,
+        "weights": [
+            1.0,
+            1.5643958628519528e-08,
+            0.0
+        ],
+        "rmse_blender": 0.00010961249634162064,
+        "mape_blender": 1.601637539256306e-08
+    },
+    "regular_stacking": {
+        "rmse_sr": 9.529062577549546e-12,
+        "mape_sr": 2.402376220972408e-15,
+        "rmse_dt": 391.5539112309713,
+        "mape_dt": 0.0014599091101061919
+    },
+    "stacking_with_bagging": {
+        "rmse_sr": 1.0075603349073205e-11,
+        "mape_sr": 2.3430308748263098e-15,
+        "rmse_dt": 391.5539112309713,
+        "mape_dt": 0.0014599091101061919
+    },
+    "stacking_with_grid_searched_dt": {
+        "rmse_sr": 6.5414365854755975e-12,
+        "mape_sr": 1.5560245832450016e-15,
+        "rmse_dt": 390.5111870708329,
+        "mape_dt": 0.0015727315771735364
+    },
+    "stacking_with_ridge": {
+        "rmse_sr": 10.284564449864298,
+        "mape_sr": 0.0025233312894675543,
+        "rmse_dt": 391.5539112309713,
+        "mape_dt": 0.0014599091101061919
+    }
+}

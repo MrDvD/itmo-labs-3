@@ -1,0 +1,58 @@
+\section{Задание}
+
+Используется датасет, представляющий собой данные о подержанных автомобилях, продаваемых в Великобритании (характеристики автомобилей: пробег, год выпуска, тип двигателя и т.\,п., а также цена --- целевая переменная).\cite{kaggle_used_cars}
+
+\begin{enumerate}[label=\textbf{Task \arabic*:}, leftmargin=*]
+
+\item \textit{[1 балл]} \textbf{Подготовка данных.}
+
+Считайте датасет и предобработайте его:
+\begin{itemize}
+    \item Удалите ненужные столбцы: \texttt{'Unnamed: 0'}, \texttt{'Service history'}, \texttt{'title'}.
+    \item Заполните пропуски в вещественных переменных. Пустые значения в поле \texttt{Previous Owners} заполните \texttt{0}, остальные поля заполните \textbf{средними значениями}.
+    \item Обработайте \textbf{категориальные переменные}: объедините редкие классы в \texttt{"Other"}, после этого преобразуйте категориальные переменные в вещественные с помощью \texttt{pd.get\_dummies()} или \texttt{OneHotEncoder}. Обратите внимание на поле \texttt{Engine} --- чем оно отличается от \texttt{Fuel type} или \texttt{Body type}?
+    \item Разбейте весь датасет на \texttt{train}/\texttt{test} в пропорции \texttt{80/20}, зафиксируйте \texttt{random\_state=42}. Для \texttt{X\_train}, \texttt{X\_test}, \texttt{y\_train}, \texttt{y\_test} обновите индексы через \texttt{df.reset\_index(drop=True)}.
+\end{itemize}
+
+\item \textit{[2 балла]} \textbf{Бэггинг над решающими деревьями.}
+
+\begin{itemize}
+    \item Постройте бэггинг с решающими деревьями для задачи регрессии, используя \texttt{BaggingRegressor} из \texttt{sklearn} с параметрами по умолчанию, зафиксировав \texttt{random\_state=42}. Обучите ансамбль, на тестовой выборке оцените метрики \textbf{RMSE} и \textbf{MAPE}.
+    \item Подберите оптимальные гиперпараметры с помощью \texttt{GridSearchCV} для бэггинга, перебрав следующие значения:
+    \begin{itemize}
+        \item \texttt{n\_estimators}: \texttt{[10, 25, 50, 100, 200]}
+        \item \texttt{max\_features}: \texttt{[0.2, 0.5, 0.7, 1.0]}
+        \item \texttt{max\_samples}: \texttt{[0.5, 0.75, 1.0]}
+        \item \texttt{base\_estimator\_\_max\_depth}: \texttt{[4, 6, 8, 10, 20, None]} (оптимизирует глубину базового дерева)
+    \end{itemize}
+    В качестве метрики оптимизации для \texttt{GridSearchCV} используйте \textbf{MSE} (\texttt{scoring='neg\_mean\_squared\_error'}).
+    \item Обучите модель с лучшими параметрами и оцените её качество на тесте. Насколько улучшилось качество модели по сравнению с моделью с параметрами по умолчанию? Сформулируйте \textbf{выводы}.
+\end{itemize}
+
+\item \textit{[2 балла]} \textbf{Блендинг.}
+
+\begin{itemize}
+    \item Постройте 3 базовые модели: \textbf{линейную регрессию}, \textbf{kNN} ($k > 1$) и \textbf{дерево решений} (зафиксируйте \texttt{random\_state=42}). Обучите модели на всём обучающем датасете и оцените их качество (\textbf{RMSE} / \textbf{MAPE}) на тестовой выборке.
+    \item Разделите обучающий датасет на 2 подвыборки в соотношении \texttt{80/20}: одна используется для обучения базовых моделей (\texttt{X\_base\_train}, \texttt{y\_base\_train}), другая --- для \textbf{мета-модели} (\texttt{X\_meta\_train}, \texttt{y\_meta\_train}).
+    \item Обучите блендинг и оцените его качество (вспомните, какое требуется условие на коэффициенты линейной модели как мета-алгоритма):
+    \begin{enumerate}
+        \item Обучите базовые модели на \texttt{X\_base\_train}.
+        \item Сделайте предсказания базовых моделей на \texttt{X\_meta\_train}, объедините их в один \texttt{DataFrame} и замените исходный \texttt{X\_meta\_train} полученной таблицей прогнозов.
+        \item Обучите мета-модель (\textbf{линейную регрессию}) на обновлённом \texttt{X\_meta\_train}.
+        \item Сделайте прогнозы базовых моделей на \texttt{X\_test} и объедините их в один \texttt{DataFrame} --- \texttt{X\_meta\_test}.
+        \item Сделайте прогноз мета-модели на \texttt{X\_meta\_test} и оцените качество полученной модели с помощью \texttt{y\_test}.
+    \end{enumerate}
+    \item Оцените качество итоговой модели, сравните её с базовыми моделями и с бэггингом над решающими деревьями.
+\end{itemize}
+
+\item \textit{[3 балла]} \textbf{Стекинг --- усложняем мета-алгоритм.}
+
+\begin{itemize}
+    \item Обучите стекинг с помощью готового класса \texttt{StackingRegressor} из \texttt{sklearn}: в качестве базовых моделей инициализируйте \textbf{линейную регрессию}, \textbf{kNN} и \textbf{решающее дерево}, в качестве мета-модели (\texttt{final\_estimator}) используйте \textbf{линейную регрессию}. Обучите модель на \texttt{X\_train}, сделайте прогнозы на \texttt{X\_test}.
+    \item Оцените качество полученной модели, сравните его с базовыми моделями, бэггингом над решающими деревьями и блендингом по \textbf{RMSE} и \textbf{MAPE}. Сформулируйте \textbf{выводы}.
+    \item Добавьте в список базовых моделей бэггинг, полученный ранее. Обучите новую модель и оцените её качество.
+    \item Подберите гиперпараметры для решающего дерева с помощью \texttt{GridSearchCV} (оптимизируйте \texttt{max\_depth}, \texttt{min\_samples\_split}, \texttt{max\_features} на всём \texttt{X\_train}). Получилось ли улучшить качество отдельно для решающего дерева и на всём стекинге? Сформулируйте \textbf{выводы}.
+    \item Попробуйте улучшить результат, используя другой класс мета-модели.
+\end{itemize}
+
+\end{enumerate}

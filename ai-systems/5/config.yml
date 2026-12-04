@@ -1,0 +1,5 @@
+report:
+    dir: report
+    name: main
+random_seed: 42
+caching: false
