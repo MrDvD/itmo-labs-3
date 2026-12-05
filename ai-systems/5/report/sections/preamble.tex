@@ -61,13 +61,14 @@
     linenos=true,
     numbersep=5pt,
     tabsize=4,
-    breaklines=true
+    breaklines=true,
+    vspace=0,
 }
 \newenvironment{code}{\captionsetup{type=listing}}{}
 \renewcommand{\listingscaption}{Листинг}
 \captionsetup[listing]{
-    belowskip=9pt,    % space below the caption (between caption and listing, if caption on top)
-    aboveskip=0pt,    % space above the caption (between listing and caption, if caption below)
+    aboveskip=9pt,    % space above the caption (between listing and caption, if caption below)
+    belowskip=0pt,    % space below the caption (between caption and listing, if caption on top)
 }
 
 \usepackage{tabularray}

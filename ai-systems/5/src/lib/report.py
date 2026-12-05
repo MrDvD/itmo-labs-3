@@ -1,15 +1,16 @@
 import numpy as np
-from sklearn.ensemble import BaggingRegressor, StackingRegressor, VotingClassifier
+from sklearn.ensemble import BaggingRegressor, StackingRegressor
 from sklearn.linear_model import LinearRegression, RidgeCV
-from sklearn.metrics import log_loss, root_mean_squared_error, mean_absolute_percentage_error
+from sklearn.metrics import root_mean_squared_error, mean_absolute_percentage_error
 from sklearn.model_selection import GridSearchCV, train_test_split
 from scipy.optimize import minimize
 import pandas as pd
 from pandas import DataFrame
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
 from sklearn.neighbors import KNeighborsRegressor
 
 from sklearn.tree import DecisionTreeRegressor
+from matplotlib import pyplot as plt
 
 class ReportFiller:
     @staticmethod
@@ -56,9 +57,11 @@ class ReportFiller:
 
         processed_df = pd.get_dummies(processed_df, columns=col_categorial)
 
+        X = processed_df.drop(columns=[target_col])
+        y = processed_df[target_col]
         X_train, X_test, y_train, y_test = train_test_split(
-            processed_df,
-            processed_df[target_col],
+            X,
+            y,
             test_size=test_size,
             random_state=random_state,
         )
@@ -258,10 +261,14 @@ class ReportFiller:
         y_test: DataFrame,
         random_state: int,
         key: str,
+        bagging_params: Dict[str, Any],
+        use_bagging: bool = False,
         use_ridge: bool = False,
-        bagging_params: Dict[str, Any] | None = None,
         grid_search_params: Dict[str, Any] | None = None,
     ) -> Dict[str, Any]:
+        new_context = context.copy()
+        new_context[key] = dict()
+        
         lr = LinearRegression()
         knn = KNeighborsRegressor()
         dt = DecisionTreeRegressor(random_state=random_state)
@@ -274,11 +281,17 @@ class ReportFiller:
             ('knn', knn),
         ]
 
-        dt_for_stack = dt
         if grid_search_params is None:
             dt.fit(X_train, y_train)
             dt_for_stack = dt
         else:
+            dt.fit(X_train, y_train)
+            new_context[key] = {
+                "rmse_regular_dt": root_mean_squared_error(y_test, dt.predict(X_test)),
+                "mape_regular_dt": mean_absolute_percentage_error(y_test, dt.predict(X_test)),
+            }
+            
+            dt_for_stack = dt
             gs = GridSearchCV(
                 estimator=dt,
                 param_grid=grid_search_params,
@@ -289,29 +302,50 @@ class ReportFiller:
         
         estimators.append(('dt', dt_for_stack))
 
-        if bagging_params is not None:
-            bagging_kwargs: Dict[str, Any] = {}
-            estimator_kwargs: Dict[str, Any] = {}
-            for k, v in bagging_params.items():
-                if k.startswith("estimator__"):
-                    estimator_kwargs[k[len("estimator__"):]] = v
-                else:
-                    bagging_kwargs[k] = v
+        bagging_kwargs: Dict[str, Any] = {}
+        estimator_kwargs: Dict[str, Any] = {}
+        for k, v in bagging_params.items():
+            if k.startswith("estimator__"):
+                estimator_kwargs[k[len("estimator__"):]] = v
+            else:
+                bagging_kwargs[k] = v
 
-            base_estimator = DecisionTreeRegressor(
-                random_state=random_state, **estimator_kwargs
-            )
-            bagging_model = BaggingRegressor(
-                estimator=base_estimator, random_state=random_state, **bagging_kwargs
-            )
-            bagging_model.fit(X_train, y_train)
-            estimators.append(('bagging', bagging_model))
+        base_estimator = DecisionTreeRegressor(
+            random_state=random_state, **estimator_kwargs
+        )
+        bagging_model = BaggingRegressor(
+            estimator=base_estimator, random_state=random_state, **bagging_kwargs
+        )
+        bagging_model.fit(X_train, y_train)
+        new_context[key].update({
+            "rmse_bagging": root_mean_squared_error(y_test, bagging_model.predict(X_test)),
+            "mape_bagging": mean_absolute_percentage_error(y_test, bagging_model.predict(X_test))
+        })
 
-        final_estimator = LinearRegression() if not use_ridge else RidgeCV()
         sr = StackingRegressor(
-            final_estimator=final_estimator,
+            final_estimator=LinearRegression(),
             estimators=estimators,
         )
+        sr.fit(X_train, y_train)
+        y_pred_sr = sr.predict(X_test)
+
+        if use_bagging:
+            estimators.append(('bagging', bagging_model))
+            new_context[key].update({
+                "rmse_without_bagging": root_mean_squared_error(y_test, y_pred_sr),
+                "mape_without_bagging": mean_absolute_percentage_error(y_test, y_pred_sr),
+            })
+
+        if use_ridge:
+            sr_ridge = StackingRegressor(
+                final_estimator=RidgeCV(),
+                estimators=estimators,
+            )
+            sr_ridge.fit(X_train, y_train)
+            new_context[key].update({
+                "rmse_sr_ridge": root_mean_squared_error(y_test, sr_ridge.predict(X_test)),
+                "mape_sr_ridge": mean_absolute_percentage_error(y_test, sr_ridge.predict(X_test)),
+            })
 
         sr.fit(X_train, y_train)
         y_pred_sr = sr.predict(X_test)
@@ -319,14 +353,75 @@ class ReportFiller:
         rmse_sr = root_mean_squared_error(y_test, y_pred_sr)
         mape_sr = mean_absolute_percentage_error(y_test, y_pred_sr)
 
+        rmse_lr = root_mean_squared_error(y_test, lr.predict(X_test))
+        mape_lr = mean_absolute_percentage_error(y_test, lr.predict(X_test))
+
+        rmse_knn = root_mean_squared_error(y_test, knn.predict(X_test))
+        mape_knn = mean_absolute_percentage_error(y_test, knn.predict(X_test))
+
         rmse_dt = root_mean_squared_error(y_test, dt_for_stack.predict(X_test))
         mape_dt = mean_absolute_percentage_error(y_test, dt_for_stack.predict(X_test))
 
-        new_context = context.copy()
-        new_context[key] = {
+        new_context[key].update({
             "rmse_sr": rmse_sr,
             "mape_sr": mape_sr,
             "rmse_dt": rmse_dt,
             "mape_dt": mape_dt,
-        }
+            "rmse_lr": rmse_lr,
+            "mape_lr": mape_lr,
+            "rmse_knn": rmse_knn,
+            "mape_knn": mape_knn,
+        })
         return new_context
+
+    @staticmethod
+    def plot_comparing_metrics(
+        metric_names: List[str],
+        metric_values: List[Tuple[float, ...]],
+        model_names: List[str],
+        path: str,
+    ) -> None:
+        fig, axes = plt.subplots(len(metric_names), 1, figsize=(8, 4 * len(metric_names)), squeeze=False)
+        
+        for i, (name, values) in enumerate(zip(metric_names, metric_values)):
+            ax = axes[i, 0]
+            x_indices = range(len(values))
+            
+            bars = ax.bar(
+                x_indices, 
+                values, 
+                width=1,
+                color=['#4C72B0', '#DD8452', '#55A868', '#C44E52', '#8172B2'], 
+                edgecolor='black', 
+                alpha=0.85
+            )
+            
+            for bar in bars:
+                height = bar.get_height()
+                ax.annotate(
+                    f'{height:.3e}',
+                    xy=(bar.get_x() + bar.get_width() / 2, height),
+                    xytext=(0, 3),
+                    textcoords="offset points",
+                    ha='center', 
+                    va='bottom',
+                    fontsize=9
+                )
+
+            ax.set_ylabel(name, fontsize=10)
+            ax.set_xticks(list(x_indices))
+            
+            if model_names and len(model_names) == len(values):
+                ax.set_xticklabels(model_names, fontsize=9)
+            else:
+                ax.set_xticklabels([f"Model {j+1}" for j in x_indices], fontsize=9)
+
+            pad = 1.5
+            ax.set_xlim(-0.5 - pad, len(values) - 0.5 + pad)
+            
+            ax.grid(axis='y', linestyle='--', alpha=0.5)
+            ax.set_axisbelow(True)
+
+        plt.tight_layout()
+        plt.savefig(path, format='pdf')
+        plt.close(fig)
