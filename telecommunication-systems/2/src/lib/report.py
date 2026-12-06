@@ -75,3 +75,21 @@ class ReportFiller:
             'threshold_voltage': 0,
         }
         return new_context
+
+    @staticmethod
+    def measure_real_bandwidth(context: Dict[str, Any]) -> Dict[str, Any]:
+        zeroed_result = {
+            'min': 0,
+            'max': 0,
+            'bandwidth': 0,
+        }
+        
+        new_context = context.copy()
+        new_context['real_channel_bandwidth'] = {
+            'nrz': zeroed_result.copy(),
+            'rz': zeroed_result.copy(),
+            'm2': zeroed_result.copy(),
+            '4b5b': zeroed_result.copy(),
+            'scrambled': zeroed_result.copy(),
+        }
+        return new_context

@@ -32,26 +32,6 @@ RUN curl -L https://github.com/wine-mono/wine-mono/releases/download/wine-mono-1
     WINEDLLOVERRIDES="mscoree,mshtml=" xvfb-run sh -c "wineboot --init && msiexec /i /tmp/wine-mono.msi /quiet && wineserver -w" && \
     rm /tmp/wine-mono.msi
 
-# install python dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 \
-    python3-pip \
-    python3-venv \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY requirements-fourier.txt /tmp/requirements.txt
-RUN python3 -m venv /opt/venv && \
-    /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
-
-# install yq
-ENV VERSION=v4.2.0
-ENV PLATFORM=linux_amd64
-
-RUN curl -sL https://github.com/mikefarah/yq/releases/download/${VERSION}/yq_${PLATFORM}.tar.gz | \
-    tar -xzf - -C /usr/local/bin ./yq_${PLATFORM} && \
-    mv /usr/local/bin/yq_${PLATFORM} /usr/local/bin/yq
-
 # install dependencies for NetworkFourier23
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirror.yandex.ru/ubuntu|g; s|http://security.ubuntu.com/ubuntu|http://mirror.yandex.ru/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list 2>/dev/null && \
     apt-get update && apt-get install -y --no-install-recommends \
@@ -60,4 +40,4 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirror.yandex.ru/ubuntu|g;
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-COPY fourier/NetworkFourier23 /fourier
+COPY NetworkFourier23 /fourier

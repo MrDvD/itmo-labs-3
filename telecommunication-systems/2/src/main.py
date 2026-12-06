@@ -45,6 +45,7 @@ if __name__ == "__main__":
     context = ReportFiller.measure_min_bandwidth(context)
     context = ReportFiller.measure_max_levels(context)
     context = ReportFiller.calculate_real_channel_levels(context)
+    context = ReportFiller.measure_real_bandwidth(context)
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()

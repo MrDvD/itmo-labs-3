@@ -52,12 +52,16 @@
 \caption{Результаты определения процента ошибок на приемном конце канала связи.}
 \label{tab:error-rate}
 \begin{tblr}{
-    colspec = {Q[m,l] Q[m,l] Q[m,l] Q[m,l] Q[m,l] Q[m,l]},
+    colspec = {Q[m,l] Q[m,l]},
     hlines,
     vlines,
     row{1} = {font=\bfseries, bg=gray!15},
 }
-    Метод & NRZ & RZ & M-II & 4B/5B & Scrmb \\
-    Процент ошибок & \VAR{ error_rate.nrz } \% & \VAR{ error_rate.rz } \% & \VAR{ error_rate.m2 } \% & \VAR{ error_rate['4b5b'] } \% & \VAR{ error_rate.scrmb } \% \\
+    Метод & Процент ошибок, \% \\
+    NRZ & \VAR{ error_rate.nrz } \\
+    RZ & \VAR{ error_rate.rz } \\
+    M-II & \VAR{ error_rate.m2 } \\
+    4B/5B & \VAR{ error_rate['4b5b'] } \\
+    Scrmb & \VAR{ error_rate.scrmb } \\
 \end{tblr}
 \end{table}

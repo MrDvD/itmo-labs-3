@@ -1,3 +1,64 @@
 \subsection{Определение требуемой полосы пропускания реального канала связи}
 
-\dots
+Для определения требуемой полосы пропускания реального канала связи выполним следующие шаги:
+\begin{enumerate}
+    \item Установим значения уровней шумов, рассинхронизации и граничного напряжения, определенные в разделе \ref{sec:real-channel-levels}.
+    \item В поле «\texttt{Enter message}» введём исходное сообщение.
+    \item Определим граничные значения нижней и верхней гармоник спектра сигнала, при которых сообщение передается без ошибок.
+\end{enumerate}
+
+На рисунках \ref{fig:real-channel-bandwidth-nrz}, \ref{fig:real-channel-bandwidth-rz}, \ref{fig:real-channel-bandwidth-m2}, \ref{fig:real-channel-bandwidth-4b5b} и \ref{fig:real-channel-bandwidth-scramble} представлены результаты определения требуемой полосы пропускания для реального канала связи с кодированием NRZ, RZ, M2, 4B/5B и Scrambling соответственно. Те же данные, но в табличной форме, представлены в таблице \ref{tab:real-channel-bandwidth}.
+
+\begin{figure}[h]
+\centering
+% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием NRZ.}
+\label{fig:real-channel-bandwidth-nrz}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием RZ.}
+\label{fig:real-channel-bandwidth-rz}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием M2.}
+\label{fig:real-channel-bandwidth-m2}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием 4B/5B.}
+\label{fig:real-channel-bandwidth-4b5b}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием Scrambling.}
+\label{fig:real-channel-bandwidth-scramble}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Результаты определения требуемой полосы пропускания для реального канала связи с различными методами кодирования.}
+\label{tab:real-channel-bandwidth}
+\begin{tblr}{
+    colspec = {Q[m,l] Q[m,l] Q[m,l] Q[m,l]},
+    hlines,
+    vlines,
+    row{1} = {font=\bfseries, bg=gray!15},
+}
+    Метод кодирования & $f_{\text{min}}$, МГц & $f_{\text{max}}$, МГц & $C$, МГц \\
+    NRZ & \VAR{ real_channel_bandwidth.nrz.min } & \VAR{ real_channel_bandwidth.nrz.max } & \VAR{ real_channel_bandwidth.nrz.bandwidth } \\
+    RZ & \VAR{ real_channel_bandwidth.rz.min } & \VAR{ real_channel_bandwidth.rz.max } & \VAR{ real_channel_bandwidth.rz.bandwidth } \\
+    M2 & \VAR{ real_channel_bandwidth.m2.min } & \VAR{ real_channel_bandwidth.m2.max } & \VAR{ real_channel_bandwidth.m2.bandwidth } \\
+    4B/5B & \VAR{ real_channel_bandwidth['4b5b'].min } & \VAR{ real_channel_bandwidth['4b5b'].max } & \VAR{ real_channel_bandwidth['4b5b'].bandwidth } \\
+    Scrambling & \VAR{ real_channel_bandwidth.scrambled.min } & \VAR{ real_channel_bandwidth.scrambled.max } & \VAR{ real_channel_bandwidth.scrambled.bandwidth } \\
+\end{tblr}
+\end{table}
