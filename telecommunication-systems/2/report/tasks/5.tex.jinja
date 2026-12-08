@@ -11,35 +11,35 @@
 
 \begin{figure}[h]
 \centering
-% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\includegraphics[width=0.8\textwidth]{resources/real-channel-bandwidth-nrz.png}
 \caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием NRZ.}
 \label{fig:real-channel-bandwidth-nrz}
 \end{figure}
 
 \begin{figure}[h]
 \centering
-% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\includegraphics[width=0.8\textwidth]{resources/real-channel-bandwidth-rz.png}
 \caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием RZ.}
 \label{fig:real-channel-bandwidth-rz}
 \end{figure}
 
 \begin{figure}[h]
 \centering
-% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\includegraphics[width=0.8\textwidth]{resources/real-channel-bandwidth-m2.png}
 \caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием M2.}
 \label{fig:real-channel-bandwidth-m2}
 \end{figure}
 
 \begin{figure}[h]
 \centering
-% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\includegraphics[width=0.8\textwidth]{resources/real-channel-bandwidth-4b5b.png}
 \caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием 4B/5B.}
 \label{fig:real-channel-bandwidth-4b5b}
 \end{figure}
 
 \begin{figure}[h]
 \centering
-% \includegraphics[width=0.8\textwidth]{real_channel_bandwidth.png}
+\includegraphics[width=0.8\textwidth]{resources/real-channel-bandwidth-scramble.png}
 \caption{Результат определения требуемой полосы пропускания для реального канала связи с кодированием Scrambling.}
 \label{fig:real-channel-bandwidth-scramble}
 \end{figure}
@@ -49,16 +49,16 @@
 \caption{Результаты определения требуемой полосы пропускания для реального канала связи с различными методами кодирования.}
 \label{tab:real-channel-bandwidth}
 \begin{tblr}{
-    colspec = {Q[m,l] Q[m,l] Q[m,l] Q[m,l]},
+    colspec = {Q[m,r] Q[m,c] Q[m,c] Q[m,c]},
     hlines,
     vlines,
     row{1} = {font=\bfseries, bg=gray!15},
 }
-    Метод кодирования & $f_{\text{min}}$, МГц & $f_{\text{max}}$, МГц & $C$, МГц \\
-    NRZ & \VAR{ real_channel_bandwidth.nrz.min } & \VAR{ real_channel_bandwidth.nrz.max } & \VAR{ real_channel_bandwidth.nrz.bandwidth } \\
-    RZ & \VAR{ real_channel_bandwidth.rz.min } & \VAR{ real_channel_bandwidth.rz.max } & \VAR{ real_channel_bandwidth.rz.bandwidth } \\
-    M2 & \VAR{ real_channel_bandwidth.m2.min } & \VAR{ real_channel_bandwidth.m2.max } & \VAR{ real_channel_bandwidth.m2.bandwidth } \\
-    4B/5B & \VAR{ real_channel_bandwidth['4b5b'].min } & \VAR{ real_channel_bandwidth['4b5b'].max } & \VAR{ real_channel_bandwidth['4b5b'].bandwidth } \\
-    Scrambling & \VAR{ real_channel_bandwidth.scrambled.min } & \VAR{ real_channel_bandwidth.scrambled.max } & \VAR{ real_channel_bandwidth.scrambled.bandwidth } \\
+    Метод & $f_{\text{min}}$, МГц & $f_{\text{max}}$, МГц & $C$, МГц \\
+    NRZ & \VAR{ real_channel_bandwidth.nrz.lower_harmonic } & \VAR{ real_channel_bandwidth.nrz.upper_harmonic } & \VAR{ real_channel_bandwidth.nrz.bandwidth } \\
+    RZ & \VAR{ real_channel_bandwidth.rz.lower_harmonic } & \VAR{ real_channel_bandwidth.rz.upper_harmonic } & \VAR{ real_channel_bandwidth.rz.bandwidth } \\
+    M2 & \VAR{ real_channel_bandwidth.m2.lower_harmonic } & \VAR{ real_channel_bandwidth.m2.upper_harmonic } & \VAR{ real_channel_bandwidth.m2.bandwidth } \\
+    4B/5B & \VAR{ real_channel_bandwidth['4b5b'].lower_harmonic } & \VAR{ real_channel_bandwidth['4b5b'].upper_harmonic } & \VAR{ real_channel_bandwidth['4b5b'].bandwidth } \\
+    Scrambling & \VAR{ real_channel_bandwidth.scrambled.lower_harmonic } & \VAR{ real_channel_bandwidth.scrambled.upper_harmonic } & \VAR{ real_channel_bandwidth.scrambled.bandwidth } \\
 \end{tblr}
 \end{table}

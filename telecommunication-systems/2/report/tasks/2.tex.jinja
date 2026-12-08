@@ -40,13 +40,13 @@
     \item Начнем изменять уровень затухания и определять граничное значение согласно требованию.
 \end{enumerate}
 
-Результат выполнения шагов представлен в таблице \ref{tab:max-levels} и на рисунке \ref{fig:max-attenuation-level}.
+Результат выполнения шагов представлен в таблице \ref{tab:max-levels} и на рисунке \ref{fig:max-voltage-level}.
 
 \begin{figure}[h]
 \centering
-% \includegraphics[width=0.8\textwidth]{max_attenuation_level.png}
+% \includegraphics[width=0.8\textwidth]{max_voltage_level.png}
 \caption{Графическое представление результатов определения максимально допустимого уровня затухания.}
-\label{fig:max-attenuation-level}
+\label{fig:max-voltage-level}
 \end{figure}
 
 \begin{table}[h]
@@ -62,18 +62,18 @@
     Метод & Характеристика & Значение \\
     \SetCell[r=3]{r} NRZ & Максимальный уровень шумов & \VAR{ max_levels.nrz.noise_level } \\
     & Максимальный уровень рассинхронизации & \VAR{ max_levels.nrz.desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels.nrz.attenuation_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels.nrz.voltage_level } \\
     \SetCell[r=3]{r} RZ & Максимальный уровень шумов & \VAR{ max_levels.rz.noise_level } \\
     & Максимальный уровень рассинхронизации & \VAR{ max_levels.rz.desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels.rz.attenuation_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels.rz.voltage_level } \\
     \SetCell[r=3]{r} M-II & Максимальный уровень шумов & \VAR{ max_levels.m2.noise_level } \\
     & Максимальный уровень рассинхронизации & \VAR{ max_levels.m2.desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels.m2.attenuation_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels.m2.voltage_level } \\
     \SetCell[r=3]{r} 4B/5B & Максимальный уровень шумов & \VAR{ max_levels['4b5b'].noise_level } \\
     & Максимальный уровень рассинхронизации & \VAR{ max_levels['4b5b'].desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels['4b5b'].attenuation_level } \\
-    \SetCell[r=3]{r} Scrambled & Максимальный уровень шумов & \VAR{ max_levels.scrambled.noise_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels['4b5b'].voltage_level } \\
+    \SetCell[r=3]{r} Scrambling & Максимальный уровень шумов & \VAR{ max_levels.scrambled.noise_level } \\
     & Максимальный уровень рассинхронизации & \VAR{ max_levels.scrambled.desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels.scrambled.attenuation_level } \\
+    & Максимальный уровень затухания & \VAR{ max_levels.scrambled.voltage_level } \\
 \end{tblr}
 \end{table}

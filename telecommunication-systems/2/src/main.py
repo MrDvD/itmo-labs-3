@@ -44,7 +44,11 @@ if __name__ == "__main__":
     )
     context = ReportFiller.measure_min_bandwidth(context)
     context = ReportFiller.measure_max_levels(context)
-    context = ReportFiller.calculate_real_channel_levels(context)
+    context = ReportFiller.estimate_error_rate(context)
+    context = ReportFiller.calculate_real_channel_levels(
+        context,
+        context['max_levels'],
+    )
     context = ReportFiller.measure_real_bandwidth(context)
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
