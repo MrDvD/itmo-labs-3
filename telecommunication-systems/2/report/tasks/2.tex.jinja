@@ -8,12 +8,47 @@
     \item Начнем изменять уровень шумов и определять граничное значение согласно требованию.
 \end{enumerate}
 
-Результат выполнения шагов представлен в таблице \ref{tab:max-levels} и на рисунке \ref{fig:max-noise-level}.
+Результаты выполнения шагов представлен на рисунках \ref{fig:max-noise-level-nrz}, \ref{fig:max-noise-level-rz}, \ref{fig:max-noise-level-m2}, \ref{fig:max-noise-level-4b5b}, \ref{fig:max-noise-level-scramble} и \ref{fig:max-noise-level}.
 
-\begin{figure}[h]
+\begin{figure}
 \centering
-% \includegraphics[width=0.8\textwidth]{max_noise_level.png}
-\caption{Графическое представление результатов определения максимально допустимого уровня шумов.}
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-nrz.png}
+\caption{Максимально допустимый уровень шумов для NRZ.}
+\label{fig:max-noise-level-nrz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-rz.png}
+\caption{Максимально допустимый уровень шумов для RZ.}
+\label{fig:max-noise-level-rz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-m2.png}
+\caption{Максимально допустимый уровень шумов для M2.}
+\label{fig:max-noise-level-m2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-4b5b.png}
+\caption{Максимально допустимый уровень шумов для 4B/5B над NRZ.}
+\label{fig:max-noise-level-4b5b}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-scramble.png}
+\caption{Максимально допустимый уровень шумов для скремблированного NRZ.}
+\label{fig:max-noise-level-scramble}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{\VAR{ noise_metric_path }}
+\caption{Максимально допустимые уровни шумов для различных методов кодирования.}
 \label{fig:max-noise-level}
 \end{figure}
 
@@ -24,12 +59,47 @@
     \item Начнем изменять уровень рассинхронизации и определять граничное значение согласно требованию.
 \end{enumerate}
 
-Результат выполнения шагов представлен в таблице \ref{tab:max-levels} и на рисунке \ref{fig:max-desync-level}.
+Результаты выполнения шагов представлен на рисунках \ref{fig:max-desync-level-nrz}, \ref{fig:max-desync-level-rz}, \ref{fig:max-desync-level-m2}, \ref{fig:max-desync-level-4b5b}, \ref{fig:max-desync-level-scramble} и \ref{fig:max-desync-level}.
 
-\begin{figure}[h]
+\begin{figure}
 \centering
-% \includegraphics[width=0.8\textwidth]{max_desync_level.png}
-\caption{Графическое представление результатов определения максимально допустимого уровня рассинхронизации.}
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-nrz.png}
+\caption{Максимально допустимый уровень рассинхронизации для NRZ.}
+\label{fig:max-desync-level-nrz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-rz.png}
+\caption{Максимально допустимый уровень рассинхронизации для RZ.}
+\label{fig:max-desync-level-rz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-m2.png}
+\caption{Максимально допустимый уровень рассинхронизации для M2.}
+\label{fig:max-desync-level-m2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-4b5b.png}
+\caption{Максимально допустимый уровень рассинхронизации для 4B/5B.}
+\label{fig:max-desync-level-4b5b}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-scramble.png}
+\caption{Максимально допустимый уровень рассинхронизации для скремблированного NRZ.}
+\label{fig:max-desync-level-scramble}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{\VAR{ desync_metric_path }}
+\caption{Максимально допустимые уровни рассинхронизации для различных методов кодирования.}
 \label{fig:max-desync-level}
 \end{figure}
 
@@ -40,40 +110,46 @@
     \item Начнем изменять уровень затухания и определять граничное значение согласно требованию.
 \end{enumerate}
 
-Результат выполнения шагов представлен в таблице \ref{tab:max-levels} и на рисунке \ref{fig:max-voltage-level}.
+Результаты выполнения шагов представлен на рисунках \ref{fig:max-voltage-level-nrz}, \ref{fig:max-voltage-level-rz}, \ref{fig:max-voltage-level-m2}, \ref{fig:max-voltage-level-4b5b}, \ref{fig:max-voltage-level-scramble} и \ref{fig:max-voltage-level}.
 
-\begin{figure}[h]
+\begin{figure}
 \centering
-% \includegraphics[width=0.8\textwidth]{max_voltage_level.png}
-\caption{Графическое представление результатов определения максимально допустимого уровня затухания.}
-\label{fig:max-voltage-level}
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-nrz.png}
+\caption{Максимально допустимый уровень граничного напряжения для NRZ.}
+\label{fig:max-voltage-level-nrz}
 \end{figure}
 
-\begin{table}[h]
+\begin{figure}
 \centering
-\caption{Результаты определения максимально допустимых уровней шумов, рассинхронизации и граничного напряжения.}
-\label{tab:max-levels}
-\begin{tblr}{
-    colspec = {Q[m,l] Q[m,l] Q[m,l]},
-    hlines,
-    vlines,
-    row{1} = {font=\bfseries, bg=gray!15},
-}
-    Метод & Характеристика & Значение \\
-    \SetCell[r=3]{r} NRZ & Максимальный уровень шумов & \VAR{ max_levels.nrz.noise_level } \\
-    & Максимальный уровень рассинхронизации & \VAR{ max_levels.nrz.desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels.nrz.voltage_level } \\
-    \SetCell[r=3]{r} RZ & Максимальный уровень шумов & \VAR{ max_levels.rz.noise_level } \\
-    & Максимальный уровень рассинхронизации & \VAR{ max_levels.rz.desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels.rz.voltage_level } \\
-    \SetCell[r=3]{r} M-II & Максимальный уровень шумов & \VAR{ max_levels.m2.noise_level } \\
-    & Максимальный уровень рассинхронизации & \VAR{ max_levels.m2.desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels.m2.voltage_level } \\
-    \SetCell[r=3]{r} 4B/5B & Максимальный уровень шумов & \VAR{ max_levels['4b5b'].noise_level } \\
-    & Максимальный уровень рассинхронизации & \VAR{ max_levels['4b5b'].desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels['4b5b'].voltage_level } \\
-    \SetCell[r=3]{r} Scrambling & Максимальный уровень шумов & \VAR{ max_levels.scrambled.noise_level } \\
-    & Максимальный уровень рассинхронизации & \VAR{ max_levels.scrambled.desync_level } \\
-    & Максимальный уровень затухания & \VAR{ max_levels.scrambled.voltage_level } \\
-\end{tblr}
-\end{table}
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-rz.png}
+\caption{Максимально допустимый уровень граничного напряжения для RZ.}
+\label{fig:max-voltage-level-rz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-m2.png}
+\caption{Максимально допустимый уровень граничного напряжения для M2.}
+\label{fig:max-voltage-level-m2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-4b5b.png}
+\caption{Максимально допустимый уровень граничного напряжения для 4B/5B.}
+\label{fig:max-voltage-level-4b5b}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-scramble.png}
+\caption{Максимально допустимый уровень граничного напряжения для скремблированного NRZ.}
+\label{fig:max-voltage-level-scramble}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{\VAR{ voltage_metric_path }}
+\caption{Максимально допустимые уровни граничного напряжения для различных методов кодирования.}
+\label{fig:max-voltage-level}
+\end{figure}

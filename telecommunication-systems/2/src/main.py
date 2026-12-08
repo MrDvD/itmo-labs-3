@@ -10,8 +10,16 @@ if __name__ == "__main__":
 
     report_dir = cfg['report']['dir']
     pics_path = os.path.join(report_dir, 'pics')
+
+    noise_metric_path = os.path.join(pics_path, 'noise_metric.pdf')
+    desync_metric_path = os.path.join(pics_path, 'desync_metric.pdf')
+    voltage_metric_path = os.path.join(pics_path, 'voltage_metric.pdf')
     
-    context: Dict[str, Any] = {}
+    context: Dict[str, Any] = {
+        'noise_metric_path': os.path.relpath(noise_metric_path, report_dir),
+        'desync_metric_path': os.path.relpath(desync_metric_path, report_dir),
+        'voltage_metric_path': os.path.relpath(voltage_metric_path, report_dir),
+    }
 
     encoding_table = {
         "A": "41", "N": "4E", "a": "61", "n": "6E", " ": "20",
@@ -29,13 +37,6 @@ if __name__ == "__main__":
         "M": "4D", "Z": "5A", "m": "6D", "z": "7A", "9": "39",
     }
 
-    b4b5_table = {
-        "0000": "11110", "0001": "01001", "0010": "10100", "0011": "10101",
-        "0100": "01010", "0101": "01011", "0110": "01110", "0111": "01111",
-        "1000": "10010", "1001": "10011", "1010": "10110", "1011": "10111",
-        "1100": "11010", "1101": "11011", "1110": "11100", "1111": "11101",
-    }
-
     context = ReportFiller.encode_message(
         context,
         cfg['initial_message'],
@@ -50,6 +51,22 @@ if __name__ == "__main__":
         context['max_levels'],
     )
     context = ReportFiller.measure_real_bandwidth(context)
+
+    ReportFiller.save_metric_plot(
+        context['max_levels'],
+        noise_metric_path,
+        'noise_level',
+    )
+    ReportFiller.save_metric_plot(
+        context['max_levels'],
+        desync_metric_path,
+        'desync_level',
+    )
+    ReportFiller.save_metric_plot(
+        context['max_levels'],
+        voltage_metric_path,
+        'voltage_level',
+    )
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()

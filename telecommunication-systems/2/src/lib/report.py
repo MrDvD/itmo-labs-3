@@ -1,4 +1,8 @@
-from typing import Dict, Any
+from typing import Dict, Any, Literal
+from pathlib import Path
+import matplotlib.pyplot as plt
+
+MetricKey = Literal["noise_level", "desync_level", "voltage_level"]
 
 class ReportFiller:
     @staticmethod
@@ -179,3 +183,35 @@ class ReportFiller:
         new_context = context.copy()
         new_context['real_channel_bandwidth'] = real_channel_bandwidth
         return new_context
+
+    @staticmethod
+    def save_metric_plot(
+        max_levels: dict[str, dict[str, float]],
+        output_path: str,
+        metric: MetricKey,
+    ):
+        methods = list(max_levels.keys())
+        values = [max_levels[method][metric] for method in methods]
+        display_labels = [
+            m.upper() if m in {"nrz", "rz", "m2"} else m.capitalize()
+            for m in methods
+        ]
+        colors = ["#4C72B0", "#55A868", "#C44E52", "#8172B3", "#CCB974"]
+
+        fig, ax = plt.subplots(figsize=(7, 4))
+        bars = ax.bar(
+            display_labels,
+            values,
+            width=1.0,
+            color=colors[: len(methods)],
+            edgecolor="black",
+            linewidth=0.6,
+        )
+        ax.set_ylabel("Value")
+        ax.set_ylim(0, max(values, default=0) * 1.15 or 1.0)
+        ax.grid(axis="y", linestyle="--", alpha=0.5)
+        ax.bar_label(bars, fmt="%.2f", padding=3)
+
+        fig.tight_layout()
+        fig.savefig(output_path, format="pdf")
+        plt.close(fig)

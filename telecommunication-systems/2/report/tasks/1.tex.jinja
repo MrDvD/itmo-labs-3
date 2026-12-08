@@ -1,8 +1,6 @@
 \subsection{Определение минимальной полосы пропускания канала связи}
 \label{sec:min-bandwidth}
 
-\subsubsection{Методика расчёта}
-
 Минимально требуемая полоса пропускания канала связи для качественной передачи сообщения определяется для идеального канала, в котором:
 \begin{itemize}
     \item отсутствуют шумы и помехи, искажающие форму сигнала;
@@ -10,144 +8,60 @@
     \item сигналы не затухают и нет необходимости устанавливать какой-то уровень граничного напряжения, позволяющего различить единичный и нулевой сигнал.
 \end{itemize}
 
-Затем в поле «\texttt{Enter message}» ввести исходное сообщение из таблицы \ref{tab:message-formation} в шестнадцатеричном формате в обратном порядке.
+Затем в поле «\texttt{Enter message}» нужно ввести исходное сообщение из таблицы \ref{tab:message-formation} в шестнадцатеричном формате в обратном порядке.
 
-\subsubsection{NRZ-кодирование}
+В результате последовательного изменения значений нижней и верхней гармоник спектра сигнала были определены граничные значения, которые представлены в таблице \ref{tab:min-bandwidth} и на рисунках \ref{fig:min-bandwidth-nrz}, \ref{fig:min-bandwidth-rz}, \ref{fig:min-bandwidth-m2}, \ref{fig:min-bandwidth-4b5b} и \ref{fig:min-bandwidth-scramble}.
 
-В результате последовательного изменения значений нижней и верхней гармоник спектра сигнала были определены граничные значения, при которых сообщение передается без ошибок в кодировке NRZ. Результаты представлены в таблице \ref{tab:min-bandwidth-nrz} и на рисунке \ref{fig:min-bandwidth-nrz}.
-
-\begin{figure}[h]
+\begin{figure}
 \centering
 \includegraphics[width=0.8\textwidth]{resources/min_bandwidth_nrz.png}
-\caption{Графическое представление результатов определения минимальной полосы пропускания для кодировки NRZ.}
+\caption{Минимальная полоса пропускания для NRZ.}
 \label{fig:min-bandwidth-nrz}
 \end{figure}
 
-\begin{table}[h]
-\centering
-\caption{Результаты определения минимальной полосы пропускания для кодировки NRZ.}
-\label{tab:min-bandwidth-nrz}
-\begin{tblr}{
-    colspec = {Q[m,l] Q[m,l]},
-    hlines,
-    vlines,
-    row{1} = {font=\bfseries, bg=gray!15},
-}
-    Параметр & Значение \\
-    Нижняя гармоника & \VAR{ min_bandwidth.nrz.lower_harmonic } МГц \\
-    Верхняя гармоника & \VAR{ min_bandwidth.nrz.upper_harmonic } МГц \\
-    Минимальная полоса пропускания & \VAR{ min_bandwidth.nrz.bandwidth } МГц \\
-\end{tblr}
-\end{table}
-
-\subsubsection{RZ-кодирование}
-
-В результате последовательного изменения значений нижней и верхней гармоник спектра сигнала были определены граничные значения, при которых сообщение передается без ошибок в кодировке RZ. Результаты представлены в таблице \ref{tab:min-bandwidth-rz} и на рисунке \ref{fig:min-bandwidth-rz}.
-
-\begin{figure}[h]
+\begin{figure}
 \centering
 \includegraphics[width=0.8\textwidth]{resources/min_bandwidth_rz.png}
-\caption{Графическое представление результатов определения минимальной полосы пропускания для кодировки RZ.}
+\caption{Минимальная полоса пропускания для RZ.}
 \label{fig:min-bandwidth-rz}
 \end{figure}
 
-\begin{table}[h]
-\centering
-\caption{Результаты определения минимальной полосы пропускания для кодировки RZ.}
-\label{tab:min-bandwidth-rz}
-\begin{tblr}{
-    colspec = {Q[m,l] Q[m,l]},
-    hlines,
-    vlines,
-    row{1} = {font=\bfseries, bg=gray!15},
-}
-    Параметр & Значение \\
-    Нижняя гармоника & \VAR{ min_bandwidth.rz.lower_harmonic } МГц \\
-    Верхняя гармоника & \VAR{ min_bandwidth.rz.upper_harmonic } МГц \\
-    Минимальная полоса пропускания & \VAR{ min_bandwidth.rz.bandwidth } МГц \\
-\end{tblr}
-\end{table}
-
-\subsubsection{M2-кодирование}
-
-В результате последовательного изменения значений нижней и верхней гармоник спектра сигнала были определены граничные значения, при которых сообщение передается без ошибок в кодировке M2. Результаты представлены в таблице \ref{tab:min-bandwidth-m2} и на рисунке \ref{fig:min-bandwidth-m2}.
-
-\begin{figure}[h]
+\begin{figure}
 \centering
 \includegraphics[width=0.8\textwidth]{resources/min_bandwidth_m2.png}
-\caption{Графическое представление результатов определения минимальной полосы пропускания для кодировки M2.}
+\caption{Минимальная полоса пропускания для M2.}
 \label{fig:min-bandwidth-m2}
 \end{figure}
 
-\begin{table}[h]
-\centering
-\caption{Результаты определения минимальной полосы пропускания для кодировки M2.}
-\label{tab:min-bandwidth-m2}
-\begin{tblr}{
-    colspec = {Q[m,l] Q[m,l]},
-    hlines,
-    vlines,
-    row{1} = {font=\bfseries, bg=gray!15},
-}
-    Параметр & Значение \\
-    Нижняя гармоника & \VAR{ min_bandwidth.m2.lower_harmonic } МГц \\
-    Верхняя гармоника & \VAR{ min_bandwidth.m2.upper_harmonic } МГц \\
-    Минимальная полоса пропускания & \VAR{ min_bandwidth.m2.bandwidth } МГц \\
-\end{tblr}
-\end{table}
-
-\subsubsection{4B/5B-кодирование}
-
-В результате последовательного изменения значений нижней и верхней гармоник спектра сигнала были определены граничные значения, при которых сообщение передается без ошибок в связке логического кодирования 4B/5B с физическим кодированием NRZ. Результаты представлены в таблице \ref{tab:min-bandwidth-4b5b} и на рисунке \ref{fig:min-bandwidth-4b5b}.
-
-\begin{figure}[h]
+\begin{figure}
 \centering
 \includegraphics[width=0.8\textwidth]{resources/min_bandwidth_4b5b.png}
-\caption{Графическое представление результатов определения минимальной полосы пропускания для кодировки 4B/5B.}
+\caption{Минимальная полоса пропускания для 4B/5B над NRZ.}
 \label{fig:min-bandwidth-4b5b}
 \end{figure}
 
-\begin{table}[h]
-\centering
-\caption{Результаты определения минимальной полосы пропускания для кодировки 4B/5B.}
-\label{tab:min-bandwidth-4b5b}
-\begin{tblr}{
-    colspec = {Q[m,l] Q[m,l]},
-    hlines,
-    vlines,
-    row{1} = {font=\bfseries, bg=gray!15},
-}
-    Параметр & Значение \\
-    Нижняя гармоника & \VAR{ min_bandwidth['4b5b'].lower_harmonic } МГц \\
-    Верхняя гармоника & \VAR{ min_bandwidth['4b5b'].upper_harmonic } МГц \\
-    Минимальная полоса пропускания & \VAR{ min_bandwidth['4b5b'].bandwidth } МГц \\
-\end{tblr}
-\end{table}
-
-\subsubsection{Scrambling-кодирование}
-
-В результате последовательного изменения значений нижней и верхней гармоник спектра сигнала были определены граничные значения, при которых сообщение передается без ошибок в связке логического кодирования Scrambling с физическим кодированием NRZ. Результаты представлены в таблице \ref{tab:min-bandwidth-scrmb} и на рисунке \ref{fig:min-bandwidth-scrmb}.
-
-\begin{figure}[h]
+\begin{figure}
 \centering
 \includegraphics[width=0.8\textwidth]{resources/min_bandwidth_scrambled.png}
-\caption{Графическое представление результатов определения минимальной полосы пропускания для кодировки Scrambling.}
-\label{fig:min-bandwidth-scrmb}
+\caption{Минимальная полоса пропускания для скремблированного NRZ.}
+\label{fig:min-bandwidth-scramble}
 \end{figure}
 
 \begin{table}[h]
 \centering
-\caption{Результаты определения минимальной полосы пропускания для кодировки Scrambling.}
-\label{tab:min-bandwidth-scrmb}
+\caption{Результаты определения требуемой полосы пропускания для идеального канала связи с различными методами кодирования.}
+\label{tab:min-bandwidth}
 \begin{tblr}{
-    colspec = {Q[m,l] Q[m,l]},
+    colspec = {Q[m,r] Q[m,c] Q[m,c] Q[m,c]},
     hlines,
     vlines,
     row{1} = {font=\bfseries, bg=gray!15},
 }
-    Параметр & Значение \\
-    Нижняя гармоника & \VAR{ min_bandwidth.scrambled.lower_harmonic } МГц \\
-    Верхняя гармоника & \VAR{ min_bandwidth.scrambled.upper_harmonic } МГц \\
-    Минимальная полоса пропускания & \VAR{ min_bandwidth.scrambled.bandwidth } МГц \\
+    Метод & $f_{\text{min}}$, МГц & $f_{\text{max}}$, МГц & $C$, МГц \\
+    NRZ & \VAR{ min_bandwidth.nrz.lower_harmonic } & \VAR{ min_bandwidth.nrz.upper_harmonic } & \VAR{ min_bandwidth.nrz.bandwidth } \\
+    RZ & \VAR{ min_bandwidth.rz.lower_harmonic } & \VAR{ min_bandwidth.rz.upper_harmonic } & \VAR{ min_bandwidth.rz.bandwidth } \\
+    M2 & \VAR{ min_bandwidth.m2.lower_harmonic } & \VAR{ min_bandwidth.m2.upper_harmonic } & \VAR{ min_bandwidth.m2.bandwidth } \\
+    4B/5B & \VAR{ min_bandwidth['4b5b'].lower_harmonic } & \VAR{ min_bandwidth['4b5b'].upper_harmonic } & \VAR{ min_bandwidth['4b5b'].bandwidth } \\
+    Scrambling & \VAR{ min_bandwidth.scrambled.lower_harmonic } & \VAR{ min_bandwidth.scrambled.upper_harmonic } & \VAR{ min_bandwidth.scrambled.bandwidth } \\
 \end{tblr}
 \end{table}
