@@ -1,0 +1,59 @@
+\subsection{Оценка достоверности распознавания сигналов на приемном конце}
+
+Установим найденные в разделах \ref{sec:min-bandwidth} и \ref{sec:max-levels} значения минимальной полосы пропускания канала связи, максимально допустимых уровней шумов, рассинхронизации и граничного напряжения и определим процент ошибок на приемном конце канала связи.
+
+В таблице \ref{tab:error-rate} и на рисунках \ref{fig:error-rate-nrz}, \ref{fig:error-rate-rz}, \ref{fig:error-rate-m2}, \ref{fig:error-rate-4b5b}, \ref{fig:error-rate-scrmb} представлены результаты определения процента ошибок на приемном конце канала связи.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/error-rate-nrz.png}
+\caption{Процент ошибок на приемном конце канала связи при NRZ.}
+\label{fig:error-rate-nrz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/error-rate-rz.png}
+\caption{Процент ошибок на приемном конце канала связи при RZ.}
+\label{fig:error-rate-rz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/error-rate-m2.png}
+\caption{Процент ошибок на приемном конце канала связи при M2.}
+\label{fig:error-rate-m2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/error-rate-4b5b.png}
+\caption{Процент ошибок на приемном конце канала связи при 4B/5B над NRZ.}
+\label{fig:error-rate-4b5b}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/error-rate-scramble.png}
+\caption{Процент ошибок на приемном конце канала связи при скремблировании NRZ.}
+\label{fig:error-rate-scrmb}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Проценты ошибок на приемном конце канала связи.}
+\label{tab:error-rate}
+\begin{tblr}{
+    colspec = {Q[m,r] Q[m,c]},
+    hlines,
+    vlines,
+    row{1} = {font=\bfseries, bg=gray!15},
+}
+    Метод & Ошибки, \% \\
+    NRZ & \VAR{ error_rate.nrz } \\
+    RZ & \VAR{ error_rate.rz } \\
+    M-II & \VAR{ error_rate.m2 } \\
+    4B/5B & \VAR{ error_rate['4b5b'] } \\
+    Scrambling & \VAR{ error_rate.scrambled } \\
+\end{tblr}
+\end{table}

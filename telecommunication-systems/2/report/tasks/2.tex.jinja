@@ -1,0 +1,155 @@
+\subsection{Определение максимально допустимых уровней шумов, рассинхронизации и затухания}
+\label{sec:max-levels}
+
+Для определения \textit{максимально допустимого уровня шумов}, при котором исходное сообщение передается без ошибок, выполним следующие шаги:
+\begin{enumerate}
+    \item Установим максимально допустимую полосу пропускания канала связи.
+    \item Установим уровни рассинхронизации и граничного напряжения в нулевое значение.
+    \item Начнем изменять уровень шумов и определять граничное значение согласно требованию.
+\end{enumerate}
+
+Результаты выполнения шагов представлен на рисунках \ref{fig:max-noise-level-nrz}, \ref{fig:max-noise-level-rz}, \ref{fig:max-noise-level-m2}, \ref{fig:max-noise-level-4b5b}, \ref{fig:max-noise-level-scramble} и \ref{fig:max-noise-level}.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-nrz.png}
+\caption{Максимально допустимый уровень шумов для NRZ.}
+\label{fig:max-noise-level-nrz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-rz.png}
+\caption{Максимально допустимый уровень шумов для RZ.}
+\label{fig:max-noise-level-rz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-m2.png}
+\caption{Максимально допустимый уровень шумов для M2.}
+\label{fig:max-noise-level-m2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-4b5b.png}
+\caption{Максимально допустимый уровень шумов для 4B/5B над NRZ.}
+\label{fig:max-noise-level-4b5b}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-noise-level-scramble.png}
+\caption{Максимально допустимый уровень шумов для скремблированного NRZ.}
+\label{fig:max-noise-level-scramble}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{\VAR{ noise_metric_path }}
+\caption{Максимально допустимые уровни шумов для различных методов кодирования.}
+\label{fig:max-noise-level}
+\end{figure}
+
+Для определения \textit{максимально допустимого уровня рассинхронизации}, при котором исходное сообщение передается без ошибок, выполним следующие шаги:
+\begin{enumerate}
+    \item Установим максимально допустимую полосу пропускания канала связи.
+    \item Установим уровни шумов и граничного напряжения в нулевое значение.
+    \item Начнем изменять уровень рассинхронизации и определять граничное значение согласно требованию.
+\end{enumerate}
+
+Результаты выполнения шагов представлен на рисунках \ref{fig:max-desync-level-nrz}, \ref{fig:max-desync-level-rz}, \ref{fig:max-desync-level-m2}, \ref{fig:max-desync-level-4b5b}, \ref{fig:max-desync-level-scramble} и \ref{fig:max-desync-level}.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-nrz.png}
+\caption{Максимально допустимый уровень рассинхронизации для NRZ.}
+\label{fig:max-desync-level-nrz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-rz.png}
+\caption{Максимально допустимый уровень рассинхронизации для RZ.}
+\label{fig:max-desync-level-rz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-m2.png}
+\caption{Максимально допустимый уровень рассинхронизации для M2.}
+\label{fig:max-desync-level-m2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-4b5b.png}
+\caption{Максимально допустимый уровень рассинхронизации для 4B/5B.}
+\label{fig:max-desync-level-4b5b}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-desync-level-scramble.png}
+\caption{Максимально допустимый уровень рассинхронизации для скремблированного NRZ.}
+\label{fig:max-desync-level-scramble}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{\VAR{ desync_metric_path }}
+\caption{Максимально допустимые уровни рассинхронизации для различных методов кодирования.}
+\label{fig:max-desync-level}
+\end{figure}
+
+Для определения \textit{максимально допустимого уровня затухания}, при котором исходное сообщение передается без ошибок, выполним следующие шаги:
+\begin{enumerate}
+    \item Установим максимально допустимую полосу пропускания канала связи.
+    \item Установим уровни шумов и рассинхронизации в нулевое значение.
+    \item Начнем изменять уровень затухания и определять граничное значение согласно требованию.
+\end{enumerate}
+
+Результаты выполнения шагов представлен на рисунках \ref{fig:max-voltage-level-nrz}, \ref{fig:max-voltage-level-rz}, \ref{fig:max-voltage-level-m2}, \ref{fig:max-voltage-level-4b5b}, \ref{fig:max-voltage-level-scramble} и \ref{fig:max-voltage-level}.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-nrz.png}
+\caption{Максимально допустимый уровень граничного напряжения для NRZ.}
+\label{fig:max-voltage-level-nrz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-rz.png}
+\caption{Максимально допустимый уровень граничного напряжения для RZ.}
+\label{fig:max-voltage-level-rz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-m2.png}
+\caption{Максимально допустимый уровень граничного напряжения для M2.}
+\label{fig:max-voltage-level-m2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-4b5b.png}
+\caption{Максимально допустимый уровень граничного напряжения для 4B/5B.}
+\label{fig:max-voltage-level-4b5b}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/max-voltage-level-scramble.png}
+\caption{Максимально допустимый уровень граничного напряжения для скремблированного NRZ.}
+\label{fig:max-voltage-level-scramble}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{\VAR{ voltage_metric_path }}
+\caption{Максимально допустимые уровни граничного напряжения для различных методов кодирования.}
+\label{fig:max-voltage-level}
+\end{figure}

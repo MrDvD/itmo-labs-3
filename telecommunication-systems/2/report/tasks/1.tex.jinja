@@ -1,0 +1,67 @@
+\subsection{Определение минимальной полосы пропускания канала связи}
+\label{sec:min-bandwidth}
+
+Минимально требуемая полоса пропускания канала связи для качественной передачи сообщения определяется для идеального канала, в котором:
+\begin{itemize}
+    \item отсутствуют шумы и помехи, искажающие форму сигнала;
+    \item передающий и принимающий сигналы узлы абсолютно синхронизированы, то есть нет рассинхронизации между ними;
+    \item сигналы не затухают и нет необходимости устанавливать какой-то уровень граничного напряжения, позволяющего различить единичный и нулевой сигнал.
+\end{itemize}
+
+Затем в поле «\texttt{Enter message}» нужно ввести исходное сообщение из таблицы \ref{tab:message-formation} в шестнадцатеричном формате в обратном порядке.
+
+В результате последовательного изменения значений нижней и верхней гармоник спектра сигнала были определены граничные значения, которые представлены в таблице \ref{tab:min-bandwidth} и на рисунках \ref{fig:min-bandwidth-nrz}, \ref{fig:min-bandwidth-rz}, \ref{fig:min-bandwidth-m2}, \ref{fig:min-bandwidth-4b5b} и \ref{fig:min-bandwidth-scramble}.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/min_bandwidth_nrz.png}
+\caption{Минимальная полоса пропускания для NRZ.}
+\label{fig:min-bandwidth-nrz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/min_bandwidth_rz.png}
+\caption{Минимальная полоса пропускания для RZ.}
+\label{fig:min-bandwidth-rz}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/min_bandwidth_m2.png}
+\caption{Минимальная полоса пропускания для M2.}
+\label{fig:min-bandwidth-m2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/min_bandwidth_4b5b.png}
+\caption{Минимальная полоса пропускания для 4B/5B над NRZ.}
+\label{fig:min-bandwidth-4b5b}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\textwidth]{resources/min_bandwidth_scrambled.png}
+\caption{Минимальная полоса пропускания для скремблированного NRZ.}
+\label{fig:min-bandwidth-scramble}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Результаты определения требуемой полосы пропускания для идеального канала связи с различными методами кодирования.}
+\label{tab:min-bandwidth}
+\begin{tblr}{
+    colspec = {Q[m,r] Q[m,c] Q[m,c] Q[m,c]},
+    hlines,
+    vlines,
+    row{1} = {font=\bfseries, bg=gray!15},
+}
+    Метод & $f_{\text{min}}$, МГц & $f_{\text{max}}$, МГц & $C$, МГц \\
+    NRZ & \VAR{ min_bandwidth.nrz.lower_harmonic } & \VAR{ min_bandwidth.nrz.upper_harmonic } & \VAR{ min_bandwidth.nrz.bandwidth } \\
+    RZ & \VAR{ min_bandwidth.rz.lower_harmonic } & \VAR{ min_bandwidth.rz.upper_harmonic } & \VAR{ min_bandwidth.rz.bandwidth } \\
+    M2 & \VAR{ min_bandwidth.m2.lower_harmonic } & \VAR{ min_bandwidth.m2.upper_harmonic } & \VAR{ min_bandwidth.m2.bandwidth } \\
+    4B/5B & \VAR{ min_bandwidth['4b5b'].lower_harmonic } & \VAR{ min_bandwidth['4b5b'].upper_harmonic } & \VAR{ min_bandwidth['4b5b'].bandwidth } \\
+    Scrambling & \VAR{ min_bandwidth.scrambled.lower_harmonic } & \VAR{ min_bandwidth.scrambled.upper_harmonic } & \VAR{ min_bandwidth.scrambled.bandwidth } \\
+\end{tblr}
+\end{table}
