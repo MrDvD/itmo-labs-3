@@ -5,8 +5,10 @@ module main
 	input wire clk,
 	input wire start, reset,
 	input reg[15:0] a, b,
-	output reg[15:0] c,
+	output reg[16:0] c,
+	output reg[16:0] fictious_c,
 	output wire done,
+	output wire start_status,
 	output reg [7:0] seg_sel,
 	output reg [7:0] seg_data
 );
@@ -17,6 +19,7 @@ module main
 	reg[15:0] sum_a1, sum_a2, sum_a3;
 	reg[15:0] sum_b1, sum_b2, sum_b3;
 	reg start_buf, start_buf_next;
+	reg done_buf, done_buf_next;
 	
 	reg[31:0] mul_c;
 	reg[15:0] mul_a, mul_b;
@@ -28,23 +31,28 @@ module main
 	reg[15:0] sqrt_x, sqrt_y;
 	reg[15:0] cbrt_x, cbrt_y;
 	
-	reg[15:0] result_buf, result_buf_next;
+	reg[16:0] result_buf, result_buf_next;
 	
 	always @(posedge clk) begin
 		result_buf <= result_buf_next;
 		start_buf <= start_buf_next;
+		done_buf <= done_buf_next;
 	end
+	
+	assign done = done_buf;
+	assign start_status = start_buf;
 	
 	always @* begin
 		result_buf_next = result_buf;
 		start_buf_next = start_buf;
+		fictious_c = c;
 		if (done) begin
 			result_buf_next = c;
 		end
-		if (start) begin
+		if (~start) begin
 			start_buf_next = 1;
 		end
-		if (reset) begin
+		if (~reset) begin
 			start_buf_next = 0;
 		end
 	end
@@ -93,9 +101,9 @@ module main
 	);
 	function_result fn_instance(
 		.clk(clk),
-		.start(~start_buf),
-		.done(done),
-		.a(a), .b(b),
+		.start(start_buf),
+		.done(done_buf_next),
+		.a(~a), .b(~b),
 		.c(c),
 		
 		.start_add(sum_start3),
@@ -375,7 +383,7 @@ module function_result_testbench;
 	
 	main test_main(
 		.clk(clk), .start(~start), .reset(~reset), .done(done),
-		.a(a), .b(b), .c(c)
+		.a(~a), .b(~b), .c(c)
 	);
 endmodule
 
@@ -953,13 +961,13 @@ module seg_indicator
 	
 	state_t state, state_next;
 	reg [3:0] current_digit;
-	reg [3:0] div_counter = 0;
+	reg [15:0] div_counter = 0;
 	wire mux_clk;
 	
-	assign mux_clk = div_counter[3];
+	assign mux_clk = div_counter[13];
 	
 	always @(posedge clk) begin
-		div_counter <= div_counter + 1;
+		div_counter <= div_counter + 16'd1;
 	end
 	
 	always @(posedge mux_clk) begin
