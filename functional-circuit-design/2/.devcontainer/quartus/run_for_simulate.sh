@@ -14,10 +14,5 @@ podman run --rm -it \
     --volume="../../build:/build" \
     --device=/dev/dri \
     --device=/dev/bus/usb \
-    --userns=keep-id:uid=1000,gid=1000 \
-    --group-add keep-groups \
+    --security-opt seccomp=unconfined \
     quartus
-
-    # --device=/dev/bus/usb:/dev/bus/usb \
-    # --group-add keep-groups \
-    # --userns=keep-id \

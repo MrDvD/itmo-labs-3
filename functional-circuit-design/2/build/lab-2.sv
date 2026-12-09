@@ -2,7 +2,8 @@
 
 module main
 (
-	input wire clk, start,
+	input wire clk,
+	input wire start, reset,
 	input reg[15:0] a, b,
 	output reg[15:0] c,
 	output wire done,
@@ -15,6 +16,7 @@ module main
 	wire sum_start1, sum_start2, sum_start3;
 	reg[15:0] sum_a1, sum_a2, sum_a3;
 	reg[15:0] sum_b1, sum_b2, sum_b3;
+	reg start_buf, start_buf_next;
 	
 	reg[31:0] mul_c;
 	reg[15:0] mul_a, mul_b;
@@ -30,12 +32,20 @@ module main
 	
 	always @(posedge clk) begin
 		result_buf <= result_buf_next;
+		start_buf <= start_buf_next;
 	end
 	
 	always @* begin
 		result_buf_next = result_buf;
+		start_buf_next = start_buf;
 		if (done) begin
 			result_buf_next = c;
+		end
+		if (start) begin
+			start_buf_next = 1;
+		end
+		if (reset) begin
+			start_buf_next = 0;
 		end
 	end
 	
@@ -83,7 +93,7 @@ module main
 	);
 	function_result fn_instance(
 		.clk(clk),
-		.start(~start),
+		.start(~start_buf),
 		.done(done),
 		.a(a), .b(b),
 		.c(c),
@@ -112,6 +122,7 @@ module main
 	);
 	
 	seg_indicator inds(
+		.clk(clk),
 		.result(result_buf),
 		.seg_sel(seg_sel),
 		.seg_data(seg_data)
@@ -328,7 +339,7 @@ module cbrt_module_testbench;
 endmodule
 
 module function_result_testbench;
-	bit clk, start, done;
+	bit clk, start, done, reset;
 	reg [15:0] a, b, c;
 	reg [15:0] idx;
 	
@@ -349,6 +360,7 @@ module function_result_testbench;
 	always @(idx) begin		
 		if (idx < 10) begin
 			start = 1;
+			reset = 0;
 			a = test_data[0][idx];
 			b = test_data[1][idx];
 		end
@@ -357,11 +369,12 @@ module function_result_testbench;
 	always @(posedge done) begin
 		$display("[function_module_testbench] #%0d: expected %0d, actual %0d", idx, test_data[2][idx], c);
 		idx += 1;
+		reset = 1;
 		start = 0;
 	end
 	
 	main test_main(
-		.clk(clk), .start(start), .done(done),
+		.clk(clk), .start(~start), .reset(~reset), .done(done),
 		.a(a), .b(b), .c(c)
 	);
 endmodule
@@ -940,10 +953,10 @@ module seg_indicator
 	
 	state_t state, state_next;
 	reg [3:0] current_digit;
-	reg [15:0] div_counter = 0;
+	reg [3:0] div_counter = 0;
 	wire mux_clk;
 	
-	assign mux_clk = div_counter[15];
+	assign mux_clk = div_counter[3];
 	
 	always @(posedge clk) begin
 		div_counter <= div_counter + 1;
