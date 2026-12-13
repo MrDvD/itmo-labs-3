@@ -1,0 +1,48 @@
+\section{Результаты измерений и вычислений}
+\label{app:results}
+
+\begin{tblr}[
+  long,
+  caption = {Результаты исследования резонанса напряжений.},
+  label = {tab:freq-response},
+]{
+  colspec = {*{11}{c}},
+  hlines,
+  vlines,
+  stretch = 1.15
+}
+  \SetCell[r=5]{c} $f$ & \SetCell[c=10]{c} $U = \underline{\VAR{ resonance.U }}$ В, $R_1 = \underline{\VAR{ resonance.R_11 }}$ Ом, $R_k = \underline{\VAR{ resonance.R_k }}$ Ом & & & & & & & & & \\
+  & \SetCell[c=10]{c} $L = \underline{\VAR{ resonance.L }}$ мГн, $C = \underline{\VAR{ resonance.C }}$ мкФ, $f_0 = \underline{\VAR{ resonance.f_0 }}$ Гц & & & & & & & & & \\
+  & \SetCell[c=5]{c} Расчёт & & & & & \SetCell[c=5]{c} Эксперимент & & & & \\
+  & \SetCell[c=5]{c} $Q_p =$ & & & & & \SetCell[c=5]{c} $Q_e =$ & & & & \\
+  & $\varphi$ & $I$ & $U_{R1}$ & $U_k$ & $U_C$ & $\varphi$ & $I$ & $U_{R1}$ & $U_k$ & $U_C$ \\
+  Гц & $^\circ$ & А & В & В & В & $^\circ$ & А & В & В & В \\
+  $0.1 \cdot f_0$ & & & & & & & & & & \\
+  $\dots$ & & & & & & & & & & \\
+  $f_0$ & & & & & & & & & & \\
+  $\dots$ & & & & & & & & & & \\
+  $2 \cdot f_0$ & & & & & & & & & & \\
+\end{tblr}
+
+\begin{tblr}[
+  long,
+  caption = {Результаты исследования резонанса токов.},
+  label = {tab:freq-response-2},
+]{
+  colspec = {*{11}{c}},
+  hlines,
+  vlines,
+  stretch = 1.15
+}
+  \SetCell[r=5]{c} $f$ & \SetCell[c=10]{c} $U = \underline{\VAR{ resonance.U }}$ В, $R_1 = \underline{\VAR{ resonance.R_12 }}$ Ом, $R_k = \underline{\VAR{ resonance.R_k }}$ Ом & & & & & & & & & \\
+  & \SetCell[c=10]{c} $L = \underline{\VAR{ resonance.L }}$ мГн, $C = \underline{\VAR{ resonance.C }}$ мкФ, $f_0 = \underline{\VAR{ resonance.f_0 }}$ Гц & & & & & & & & & \\
+  & \SetCell[c=5]{c} Расчёт & & & & & \SetCell[c=5]{c} Эксперимент & & & & \\
+  & \SetCell[c=5]{c} $Q_p =$ & & & & & \SetCell[c=5]{c} $Q_e =$ & & & & \\
+  & $\varphi$ & $I$ & $U_{R1}$ & $U_k$ & $U_C$ & $\varphi$ & $I$ & $U_{R1}$ & $U_k$ & $U_C$ \\
+  Гц & $^\circ$ & А & В & В & В & $^\circ$ & А & В & В & В \\
+  $0.1 \cdot f_0$ & & & & & & & & & & \\
+  $\dots$ & & & & & & & & & & \\
+  $f_0$ & & & & & & & & & & \\
+  $\dots$ & & & & & & & & & & \\
+  $2 \cdot f_0$ & & & & & & & & & & \\
+\end{tblr}

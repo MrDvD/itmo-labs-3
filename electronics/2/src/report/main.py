@@ -11,6 +11,8 @@ if __name__ == "__main__":
 
     context: Dict[str, Any] = {
         'variant_number': cfg['variant_num'],
+        'transient': cfg['transient'],
+        'resonance': cfg['resonance'],
     }
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])

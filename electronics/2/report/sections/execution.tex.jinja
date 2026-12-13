@@ -4,15 +4,159 @@
 
 \subsubsection{RC-цепь}
 
-\dots
+В приложении LTspice была собрана RC-цепь, которая представлена на рисунке \ref{fig:rc-circuit}.
+
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.6\textwidth]{resources/rc-circuit.png}
+    \caption{Схема RC-цепи в LTspice.}
+    \label{fig:rc-circuit}
+\end{figure}
+
+В результате были получены осциллограммы напряжения на нагрузке, напряжения на реактивном элементе и тока в цепи. На рисунке \ref{fig:rc-oscillogram} представлены осциллограммы для RC-цепи.
+
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{resources/rc-oscillogram.png}
+    \caption{Осциллограммы для RC-цепи.}
+    \label{fig:rc-oscillogram}
+\end{figure}
+
+По полученным данным была заполнена таблица \ref{tab:transients-rc}, в которой представлены результаты переходных процессов для RC-цепи.
+
+\begin{table}[h]
+\centering
+\caption{Результаты переходных процессов для RC-цепи.}
+\label{tab:transients-rc}
+\begin{tblr}{
+  colspec = {*{8}{c}},
+  hlines,
+  vlines,
+  row{1-2} = {bg=gray!15}
+}
+  $R$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $I(0+)$ & $I(\infty)$ & $U_C(0+)$ & $U_C(\infty)$ & $\tau$ \\
+  Ом & мкФ & & мА & мА & В & В & мкс \\
+  \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & & & & & \\
+  & & расч & & & & & \\
+\end{tblr}
+\end{table}
 
 \subsubsection{RL-цепь}
 
-\dots
+В приложении LTspice была собрана RL-цепь, которая представлена на рисунке \ref{fig:rl-circuit}.
+
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.6\textwidth]{resources/rl-circuit.png}
+    \caption{Схема RL-цепи в LTspice.}
+    \label{fig:rl-circuit}
+\end{figure}
+
+В результате были получены осциллограммы напряжения на нагрузке, напряжения на реактивном элементе и тока в цепи. На рисунке \ref{fig:rl-oscillogram} представлены осциллограммы для RL-цепи.
+
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{resources/rl-oscillogram.png}
+    \caption{Осциллограммы для RL-цепи.}
+    \label{fig:rl-oscillogram}
+\end{figure}
+
+По полученным данным была заполнена таблица \ref{tab:transients-rl}, в которой представлены результаты переходных процессов для RL-цепи.
+
+\begin{table}[h]
+\centering
+\caption{Результаты переходных процессов для RL-цепи.}
+\label{tab:transients-rl}
+\begin{tblr}{
+  colspec = {*{8}{c}},
+  hlines,
+  vlines,
+  row{1-2} = {bg=gray!15}
+}
+  $R$ & $L$ & \SetCell[r=2]{c} {Тип\\данных} & $I(0+)$ & $I(\infty)$ & $U_C(0+)$ & $U_C(\infty)$ & $\tau$ \\
+  Ом & мГн & & мА & мА & В & В & мкс \\
+  \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & & & & & \\
+  & & расч & & & & & \\
+\end{tblr}
+\end{table}
 
 \subsubsection{RLC-цепь}
 
-\dots
+В приложении LTspice была собрана RLC-цепь, которая представлена на рисунке \ref{fig:rlc-circuit}.
+
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.6\textwidth]{resources/rlc-circuit.png}
+    \caption{Схема RLC-цепи в LTspice.}
+    \label{fig:rlc-circuit}
+\end{figure}
+
+В результате были получены осциллограммы напряжения на нагрузке, напряжения на реактивном элементе и тока в цепи. На рисунке \ref{fig:rlc-oscillogram} представлены осциллограммы для RLC-цепи.
+
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{resources/rlc-oscillogram.png}
+    \caption{Осциллограммы для RLC-цепи.}
+    \label{fig:rlc-oscillogram}
+\end{figure}
+
+По полученным данным была заполнена таблица \ref{tab:transients-rlc}, в которой представлены результаты переходных процессов для RLC-цепи.
+
+\begin{table}[h]
+\centering
+\caption{Результаты переходных процессов для RLC-цепи.}
+\label{tab:transients-rlc}
+\begin{tblr}{
+  colspec = {*{8}{c}},
+  hlines,
+  vlines,
+  row{1-2} = {bg=gray!15}
+}
+  $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $U_C(0+)$ & $U_L(0+)$ & $I(0+)$ & $3\tau$ \\
+  Ом & мГн & мкФ & мА & мА & В & А & мкс \\
+  \SetCell[r=2]{c} & \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & & & & \\
+  & & & расч & & & & \\
+\end{tblr}
+\end{table}
+
+\subsubsection{Расчёт коэффициента затухания и частоты собственных колебаний}
+
+В приложении LTspice была собрана RLC-цепь, которая представлена на рисунке \ref{fig:rlc-osc-circuit}. 
+
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.6\textwidth]{resources/rlc-osc-circuit.png}
+    \caption{Схема RLC-цепи для исследования колебательного режима в LTspice.}
+    \label{fig:rlc-osc-circuit}
+\end{figure}
+
+В результате были получены осциллограммы напряжения на нагрузке, напряжения на реактивном элементе и тока в цепи. На рисунке \ref{fig:rlc-osc-oscillogram} представлены осциллограммы для RLC-цепи в колебательном режиме.
+
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{resources/rlc-osc-oscillogram.png}
+    \caption{Осциллограммы для RLC-цепи в колебательном режиме.}
+    \label{fig:rlc-osc-oscillogram}
+\end{figure}
+
+По полученным данным была заполнена таблица \ref{tab:rlc-osc}, в которой представлены результаты исследования колебательного контура.
+
+\begin{table}[h]
+\centering
+\caption{Результаты исследования колебательного контура.}
+\label{tab:rlc-osc}
+\begin{tblr}{
+  colspec = {*{6}{c}},
+  hlines,
+  vlines,
+  row{1-2} = {bg=gray!15},
+}
+  $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $\delta$ & $\omega_c$ \\
+  Ом & мГн & мкФ & & $1/\text{с}$ & $1/\text{с}$ \\
+  \SetCell[r=2]{c} & \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & & \\
+  & & & расч & & \\
+\end{tblr}
+\end{table}
 
 \subsection{Исследование резонансных режимов работы}
 

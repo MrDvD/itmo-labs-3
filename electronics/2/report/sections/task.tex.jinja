@@ -19,7 +19,7 @@
     \end{itemize}
 \end{enumerate}
 
-\textbf{Задачи исследования резонансных режимов:}
+\textbf{Задачи исследования режимов резонанса:}
 \begin{enumerate}
     \item Подготовка и расчёт:
     \begin{itemize}
@@ -54,19 +54,19 @@
         \hline
         Параметр & Значение & Единицы \\
         \hline
-        $U_m$ & \VAR{ U_m } & В \\
-        $R_1$ & \VAR{ R_1 } & Ом \\
-        $R_2$ & \VAR{ R_2 } & Ом \\
-        $R_3$ & \VAR{ R_3 } & Ом \\
-        $R_4$ & \VAR{ R_4 } & Ом \\
-        $C$ & \VAR{ C } & мкФ \\
-        $L$ & \VAR{ L } & Гн \\
+        $U_m$ & \VAR{ transient.U_m } & В \\
+        $R_1$ & \VAR{ transient.R_1 } & Ом \\
+        $R_2$ & \VAR{ transient.R_2 } & Ом \\
+        $R_3$ & \VAR{ transient.R_3 } & Ом \\
+        $R_4$ & \VAR{ transient.R_4 } & Ом \\
+        $C$ & \VAR{ transient.C } & мкФ \\
+        $L$ & \VAR{ transient.L } & Гн \\
         \hline
     \end{tblr}
 \end{table}
 
 \begin{table}
-    \caption{Параметры цепей для исследования резонансных режимов.}
+    \caption{Параметры цепей для исследования режимов резонанса.}
     \label{tab:task-params-2}
     \centering
     \begin{tblr}{
@@ -76,14 +76,13 @@
         \hline
         Параметр & Значение & Единицы \\
         \hline
-        $U$ & \VAR{ U_m } & В \\
-        $\Psi_u$ & \VAR{ psi_u } & градус \\
-        $f$ & \VAR{ f } & Гц \\
-        $R_{1.1}$ & \VAR{ R_11 } & Ом \\
-        $R_{1.2}$ & \VAR{ R_12 } & Ом \\
-        $R_k$ & \VAR{ R_k } & Ом \\
-        $C$ & \VAR{ C } & мкФ \\
-        $L_k$ & \VAR{ L } & мГн \\
+        $U$ & \VAR{ resonance.U } & В \\
+        $\Psi_u$ & \VAR{ resonance.psi_u } & градус \\
+        $R_{1.1}$ & \VAR{ resonance.R_11 } & Ом \\
+        $R_{1.2}$ & \VAR{ resonance.R_12 } & Ом \\
+        $R_k$ & \VAR{ resonance.R_k } & Ом \\
+        $L_k$ & \VAR{ resonance.L } & мГн \\
+        $C$ & \VAR{ resonance.C } & мкФ \\
         \hline
     \end{tblr}
 \end{table}
