@@ -112,7 +112,7 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to GPIO_1_input_pullup[1
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to GPIO_1_input_pullup[15]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to GPIO_1_input_pullup[16]
 
-set_global_assignment -name SYSTEMVERILOG_FILE "lab-2.sv"
+set_global_assignment -name SYSTEMVERILOG_FILE "lab-3.sv"
 set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
 set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
 set_global_assignment -name EDA_TEST_BENCH_ENABLE_STATUS NOT_USED -section_id eda_simulation
@@ -128,11 +128,11 @@ set_global_assignment -name EDA_TEST_BENCH_MODULE_NAME sqrt_module_testbench -se
 set_global_assignment -name EDA_TEST_BENCH_NAME cbrt_module_testbench -section_id eda_simulation
 set_global_assignment -name EDA_DESIGN_INSTANCE_NAME NA -section_id cbrt_module_testbench
 set_global_assignment -name EDA_TEST_BENCH_MODULE_NAME cbrt_module_testbench -section_id cbrt_module_testbench
-set_global_assignment -name EDA_TEST_BENCH_FILE "lab-2.sv" -section_id function_result_testbench
-set_global_assignment -name EDA_TEST_BENCH_FILE "lab-2.sv" -section_id sum_module_testbench
-set_global_assignment -name EDA_TEST_BENCH_FILE "lab-2.sv" -section_id multiply_module_testbench
-set_global_assignment -name EDA_TEST_BENCH_FILE "lab-2.sv" -section_id sqrt_module_testbench
-set_global_assignment -name EDA_TEST_BENCH_FILE "lab-2.sv" -section_id cbrt_module_testbench
+set_global_assignment -name EDA_TEST_BENCH_FILE "lab-3.sv" -section_id function_result_testbench
+set_global_assignment -name EDA_TEST_BENCH_FILE "lab-3.sv" -section_id sum_module_testbench
+set_global_assignment -name EDA_TEST_BENCH_FILE "lab-3.sv" -section_id multiply_module_testbench
+set_global_assignment -name EDA_TEST_BENCH_FILE "lab-3.sv" -section_id sqrt_module_testbench
+set_global_assignment -name EDA_TEST_BENCH_FILE "lab-3.sv" -section_id cbrt_module_testbench
 set_location_assignment PIN_E1 -to clk
 set_location_assignment PIN_R16 -to seg_data[7]
 set_location_assignment PIN_R14 -to seg_data[0]

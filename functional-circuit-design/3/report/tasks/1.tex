@@ -1,0 +1,333 @@
+\subsection{Конвейерные арифметические модули}
+
+\subsubsection{Постановка задачи}
+
+\dots
+
+\subsubsection{Модуль сумматора}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[io] (in) {\textbf{Inputs}\\ \texttt{a[15:0]}\\ \texttt{b[15:0]}\\ \texttt{start}};
+
+\node[stage, right=0.65cm of in] (s0) {
+    \textbf{Stage 0}\\[2pt]
+    \scriptsize Sum inputs
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\draw[->, thick] (in) -- (s0);
+\draw[->, thick] (s0) -- (r0);
+
+\node[io, right=0.65cm of r0] (out) {
+    \textbf{Outputs}\\
+    \texttt{c[15:0]}\\
+    \texttt{done}
+};
+
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (out);
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации модуля сумматора.}
+\label{fig:pipelined_multiplier}
+\end{figure}
+
+\subsubsection{Модуль умножения}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[io] (in) {\textbf{Inputs}\\ \texttt{a[15:0]}\\ \texttt{b[15:0]}\\ \texttt{start}};
+
+\node[stage, right=0.65cm of in] (s0) {
+    \textbf{Stage 0}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[0]}
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{Stage 1}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[1]}
+};
+\node[reg, right=0.22cm of s1] (r1) {\rotatebox{90}{\scriptsize\textbf{Reg 1}}};
+
+\node[right=0.45cm of r1, font=\bfseries\large] (dots1) {$\cdots$};
+
+\node[stage, right=0.45cm of dots1] (s7) {
+    \textbf{Stage 7}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[7]}
+};
+\node[reg, right=0.22cm of s7] (r7) {\rotatebox{90}{\scriptsize\textbf{Reg 7}}};
+
+\draw[->, thick] (in) -- (s0);
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+\draw[->, thick] (s1) -- (r1);
+\draw[->, thick] (r1) -- (dots1);
+\draw[->, thick] (dots1) -- (s7);
+\draw[->, thick] (s7) -- (r7);
+
+\node[stage, below=1.6cm of s0] (s8) {
+    \textbf{Stage 8}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[8]}
+};
+\node[reg, right=0.22cm of s8] (r8) {\rotatebox{90}{\scriptsize\textbf{Reg 8}}};
+
+\node[right=0.45cm of r8, font=\bfseries\large] (dots2) {$\cdots$};
+
+\node[stage, right=0.45cm of dots2] (s16) {
+    \textbf{Stage 15}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[15]}
+};
+\node[reg, right=0.22cm of s16] (r16) {\rotatebox{90}{\scriptsize\textbf{Reg 15}}};
+
+\node[io, right=0.65cm of r16] (out) {
+    \textbf{Outputs}\\
+    \texttt{c[31:0]}\\
+    \texttt{done}
+};
+
+\draw[->, thick] (s8) -- (r8);
+\draw[->, thick] (r8) -- (dots2);
+\draw[->, thick] (dots2) -- (s16);
+\draw[->, thick] (s16) -- (r16);
+\draw[->, thick] (r16) -- (out);
+
+\draw[->, thick] (r7.east) -- ++(0.45,0) |- ([xshift=-0.35cm, yshift=.8cm]s8.north west) |- (s8.west);
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации модуля умножения.}
+\label{fig:pipelined_multiplier}
+\end{figure}
+
+Регистры между всеми стадиями хранят следующую информацию:
+\begin{itemize}
+    \item входные операнды \texttt{a} и \texttt{b};
+    \item промежуточный результат \texttt{part\_res\_i}, где $i$ --- номер стадии;
+    \item флаг валидности данных \texttt{valid}.
+\end{itemize}
+
+\subsubsection{Модуль квадратного корня}
+
+\begin{figure}
+\centering
+\caption{Структурная схема конвейерной реализации модуля вычисления квадратного корня.}
+\label{fig:major_pipelined_sqrt}
+\end{figure}
+
+Регистры между всеми мажорными стадиями хранят следующую информацию:
+\begin{itemize}
+    \item входной операнд \texttt{x};
+    \item промежуточный результат \texttt{y\_i}, где $i$ --- номер стадии;
+    \item флаг валидности данных \texttt{valid}.
+\end{itemize}
+
+\begin{figure}
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[io] (in) {\textbf{Inputs}\\ \texttt{x[15:0]}\\ \texttt{start}};
+
+\node[stage, right=0.65cm of in] (s0) {
+    \textbf{M-Stage 0}\\[2pt]
+    \scriptsize Step for $m = 2^{14}$
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{M-Stage 1}\\[2pt]
+    \scriptsize Step for $m = 2^{12}$
+};
+\node[reg, right=0.22cm of s1] (r1) {\rotatebox{90}{\scriptsize\textbf{Reg 1}}};
+
+\node[right=0.45cm of r1, font=\bfseries\large] (dots1) {$\cdots$};
+
+\node[stage, right=0.45cm of dots1] (s4) {
+    \textbf{M-Stage 4}\\[2pt]
+    \scriptsize Step for $m = 2^{6}$
+};
+\node[reg, right=0.22cm of s4] (r4) {\rotatebox{90}{\scriptsize\textbf{Reg 4}}};
+
+\draw[->, thick] (in) -- (s0);
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+\draw[->, thick] (s1) -- (r1);
+\draw[->, thick] (r1) -- (dots1);
+\draw[->, thick] (dots1) -- (s4);
+\draw[->, thick] (s4) -- (r4);
+
+\node[stage, below=1.6cm of s0] (s5) {
+    \textbf{M-Stage 5}\\[2pt]
+    \scriptsize Step for $m = 2^{4}$
+};
+\node[reg, right=0.22cm of s5] (r5) {\rotatebox{90}{\scriptsize\textbf{Reg 5}}};
+
+\node[right=0.45cm of r5, font=\bfseries\large] (dots2) {$\cdots$};
+
+\node[stage, right=0.45cm of dots2] (s8) {
+    \textbf{M-Stage 7}\\[2pt]
+    \scriptsize Step for $m = 2^{0}$
+};
+\node[reg, right=0.22cm of s8] (r8) {\rotatebox{90}{\scriptsize\textbf{Reg 7}}};
+
+\node[io, right=0.65cm of r8] (out) {
+    \textbf{Outputs}\\
+    \texttt{y[15:0]}\\
+    \texttt{done}
+};
+
+\draw[->, thick] (s5) -- (r5);
+\draw[->, thick] (r5) -- (dots2);
+\draw[->, thick] (dots2) -- (s8);
+\draw[->, thick] (s8) -- (r8);
+\draw[->, thick] (r8) -- (out);
+
+\draw[->, thick] (r4.east) -- ++(0.45,0) |- ([xshift=-0.35cm, yshift=.8cm]s5.north west) |- (s5.west);
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации мажорных стадий вычисления квадратного корня.}
+\label{fig:minor_pipelined_sqrt}
+\end{figure}
+
+\subsubsection{Модуль кубического корня}
+
+\begin{figure}
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[io] (in) {\textbf{Inputs}\\ \texttt{x[15:0]}\\ \texttt{start}};
+
+\node[stage, right=0.65cm of in] (s0) {
+    \textbf{M-Stage 0}\\[2pt]
+    \scriptsize Step for $s = 15$
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{M-Stage 1}\\[2pt]
+    \scriptsize Step for $s = 12$
+};
+\node[reg, right=0.22cm of s1] (r1) {\rotatebox{90}{\scriptsize\textbf{Reg 1}}};
+
+\node[stage, right=0.3cm of r1] (s2) {
+    \textbf{M-Stage 2}\\[2pt]
+    \scriptsize Step for $s = 9$
+};
+\node[reg, right=0.22cm of s2] (r2) {\rotatebox{90}{\scriptsize\textbf{Reg 2}}};
+
+\draw[->, thick] (in) -- (s0);
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+\draw[->, thick] (s1) -- (r1);
+\draw[->, thick] (r1) -- (s2);
+\draw[->, thick] (s2) -- (r2);
+
+\node[stage, below=1.6cm of s0] (s3) {
+    \textbf{M-Stage 3}\\[2pt]
+    \scriptsize Step for $s = 6$
+};
+\node[reg, right=0.22cm of s3] (r3) {\rotatebox{90}{\scriptsize\textbf{Reg 3}}};
+
+\node[stage, right=0.3cm of r3] (s4) {
+    \textbf{M-Stage 4}\\[2pt]
+    \scriptsize Step for $s = 3$
+};
+\node[reg, right=0.22cm of s4] (r4) {\rotatebox{90}{\scriptsize\textbf{Reg 4}}};
+
+\node[stage, right=0.3cm of r4] (s5) {
+    \textbf{M-Stage 5}\\[2pt]
+    \scriptsize Step for $s = 0$
+};
+\node[reg, right=0.22cm of s5] (r5) {\rotatebox{90}{\scriptsize\textbf{Reg 5}}};
+
+\node[io, right=0.65cm of r5] (out) {
+    \textbf{Outputs}\\
+    \texttt{y[15:0]}\\
+    \texttt{done}
+};
+
+\draw[->, thick] (s3) -- (r3);
+\draw[->, thick] (r3) -- (s4);
+\draw[->, thick] (s4) -- (r4);
+\draw[->, thick] (r4) -- (s5);
+\draw[->, thick] (s5) -- (r5);
+\draw[->, thick] (r5) -- (out);
+
+\draw[->, thick] (r2.east) -- ++(0.45,0) |- ([xshift=-0.35cm, yshift=.8cm]s3.north west) |- (s3.west);
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации модуля вычисления кубического корня.}
+\label{fig:major_pipelined_cbrt}
+\end{figure}
