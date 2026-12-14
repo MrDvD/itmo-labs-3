@@ -35,5 +35,9 @@ if __name__ == "__main__":
         'oscillograms_paths'
     )
 
+    context = ReportFiller.fill_voltage_resonance(context)
+
+    context = ReportFiller.fill_current_resonance(context)
+
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()
