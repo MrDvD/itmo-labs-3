@@ -112,6 +112,8 @@ if [ -n "$WID" ]; then
     capture_schema "schema2.png" 513 212
     capture_schema "schema3.png" 513 231
     capture_schema "schema4.png" 513 250
+    capture_schema "schema5.png" 513 269
+    capture_schema "schema6.png" 513 285
 else
     echo "Error: Could not locate window $LTSPICE_WINDOW_NAME."
 fi

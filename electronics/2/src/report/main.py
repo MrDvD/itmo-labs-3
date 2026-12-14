@@ -17,20 +17,20 @@ if __name__ == "__main__":
         'resonance': cfg['resonance'],
     }
 
-    ReportFiller.generate_images(
-        ReportFiller.get_api_url(cfg, 'generate_images_endpoint')
-    )
+    # ReportFiller.generate_images(
+    #     ReportFiller.get_api_url(cfg, 'generate_images_endpoint')
+    # )
 
     context = ReportFiller.get_schemas_paths(
         context,
-        4,
+        6,
         ReportFiller.get_api_url(cfg, 'schemas_endpoint'),
         'schemas_paths',
     )
 
     context = ReportFiller.get_schemas_paths(
         context,
-        4,
+        6,
         ReportFiller.get_api_url(cfg, 'oscillograms_endpoint'),
         'oscillograms_paths'
     )

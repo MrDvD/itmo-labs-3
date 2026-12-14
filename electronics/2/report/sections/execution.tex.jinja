@@ -80,7 +80,7 @@
 \end{tblr}
 \end{table}
 
-\subsubsection{RLC-цепь}
+\subsubsection{RLC-цепь в апериодическом режиме}
 
 В приложении LTspice была собрана RLC-цепь, которая представлена на рисунке \ref{fig:rlc-circuit}.
 
@@ -119,7 +119,7 @@
 \end{tblr}
 \end{table}
 
-\subsubsection{Расчёт коэффициента затухания и частоты собственных колебаний}
+\subsubsection{RLC-цепь в колебательном режиме}
 
 В приложении LTspice была собрана RLC-цепь, которая представлена на рисунке \ref{fig:rlc-osc-circuit}. 
 
@@ -160,4 +160,42 @@
 
 \subsection{Исследование резонансных режимов работы}
 
-\dots
+\subsubsection{Резонанс напряжений}
+
+В приложении LTspice была собрана RLC-цепь, которая представлена на рисунке \ref{fig:rlc-res-voltage}. 
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.6\textwidth]{\VAR{ schemas_paths[4] }}
+    \caption{Схема RLC-цепи для исследования резонанса напряжений в LTspice.}
+    \label{fig:rlc-res-voltage}
+\end{figure}
+
+В результате были получены осциллограммы напряжения на нагрузке, напряжения на реактивном элементе и тока в цепи. На рисунке \ref{fig:rlc-res-oscillogram} представлены осциллограммы для RLC-цепи в режиме резонанса напряжений.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ oscillograms_paths[4] }}
+    \caption{Осциллограммы для RLC-цепи в режиме резонанса напряжений.}
+    \label{fig:rlc-res-oscillogram}
+\end{figure}
+
+\subsubsection{Резонанс токов}
+
+В приложении LTspice была собрана RLC-цепь, которая представлена на рисунке \ref{fig:rlc-res-current}. 
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.6\textwidth]{\VAR{ schemas_paths[5] }}
+    \caption{Схема RLC-цепи для исследования резонанса токов в LTspice.}
+    \label{fig:rlc-res-current}
+\end{figure}
+
+В результате были получены осциллограммы напряжения на нагрузке, напряжения на реактивном элементе и тока в цепи. На рисунке \ref{fig:rlc-res-current-oscillogram} представлены осциллограммы для RLC-цепи в режиме резонанса токов.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ oscillograms_paths[5] }}
+    \caption{Осциллограммы для RLC-цепи в режиме резонанса токов.}
+    \label{fig:rlc-res-current-oscillogram}
+\end{figure}
