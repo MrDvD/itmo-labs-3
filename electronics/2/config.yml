@@ -8,8 +8,8 @@ transient:
     R_2: 150
     R_3: 600
     R_4: 75
-    C: 0.9
-    L: 40
+    C: 40
+    L: 0.9
 resonance:
     U: 10
     psi_u: -30
@@ -18,3 +18,10 @@ resonance:
     R_k: 10
     L: 4.55
     C: 35.01
+api:
+    host: spice_lab
+    port: 8000
+    prefix: /api/v1
+    generate_images_endpoint: /generate_images
+    schemas_endpoint: /schemas
+    oscillograms_endpoint: /oscillograms
