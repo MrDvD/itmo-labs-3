@@ -4,8 +4,78 @@
 
 \dots
 
-Здесь должна быть приведена структурная схема конвейерной реализации вычисления функции, которая использует арифметические модули, описанные в предыдущем разделе.
-
 \subsubsection{Модуль результата функции}
 
-\dots
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    io/.style={
+        rectangle, rounded corners=3pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.65cm, minimum height=1.25cm, align=center
+    },
+    mod/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.7cm, minimum height=1.35cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[io] (inp) at (0, 0) {
+    \textbf{Inputs}\\[2pt]
+    \texttt{a[15:0]}\\
+    \texttt{b[15:0]}\\
+    \texttt{start}
+};
+
+\node[mod, right=0.9cm of inp, yshift=1.1cm] (cbrt) {
+    \textbf{Cube root}\\[2pt]
+    \scriptsize 24 stages with stalls
+};
+\node[reg, right=0.25cm of cbrt] (align_reg) {
+    \rotatebox{90}{\scriptsize\textbf{Reg Out}}
+};
+
+\node[mod, right=0.9cm of inp, yshift=-1.1cm] (sqrt) {
+    \textbf{Square root}\\[2pt]
+    \scriptsize 16 stages with stalls
+};
+\node[reg, right=0.25cm of sqrt] (sqrt_reg) {
+    \rotatebox{90}{\scriptsize\textbf{Reg Out}}
+};
+
+\node[mod, right=1.1cm of align_reg, yshift=-1.1cm] (add) {
+    \textbf{Summator}\\[2pt]
+    \scriptsize 1 stage with stall
+};
+\node[reg, right=0.25cm of add] (out_reg) {
+    \rotatebox{90}{\scriptsize\textbf{Reg Out}}
+};
+
+\node[io, right=0.75cm of out_reg] (outp) {
+    \textbf{Outputs}\\[2pt]
+    \texttt{y[15:0]}\\
+    \texttt{done}
+};
+
+\draw[->, thick] (inp.east) -- ++(0.35,0) |- (cbrt.west) node[pos=0.5, above, lbl] {\texttt{a}};
+\draw[->, thick] (inp.east) -- ++(0.35,0) |- (sqrt.west) node[pos=0.5, below, lbl] {\texttt{b}};
+
+\draw[->, thick] (cbrt.east) -- (align_reg.west);
+\draw[->, thick] (align_reg.east) -- ++(0.45,0) |- ([yshift=0.25cm]add.west);
+
+\draw[->, thick] (sqrt.east) -- (sqrt_reg.west);
+\draw[->, thick] (sqrt_reg.east) -- ++(0.45,0) |- ([yshift=-0.25cm]add.west);
+
+\draw[->, thick] (add.east) -- (out_reg.west);
+\draw[->, thick] (out_reg.east) -- (outp.west);
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации вычисления функции.}
+\label{fig:pipelined_func_var9}
+\end{figure}

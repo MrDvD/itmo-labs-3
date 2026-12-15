@@ -18,7 +18,7 @@ if __name__ == "__main__":
         'experiment': cfg['experiment'],
     }
 
-    ReportFiller.plot_function_domain(function_domain_path)
+    # ReportFiller.plot_function_domain(function_domain_path)
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()

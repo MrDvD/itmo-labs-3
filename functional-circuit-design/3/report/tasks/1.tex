@@ -6,6 +6,8 @@
 
 \subsubsection{Модуль сумматора}
 
+На рисунке \ref{fig:pipelined_summator} представлена структурная схема 1-стадийной конвейерной реализации модуля сумматора.
+
 \begin{figure}[h]
 \centering
 \begin{tikzpicture}[
@@ -47,10 +49,12 @@
 \draw[->, thick] (r0) -- (out);
 \end{tikzpicture}
 \caption{Структурная схема конвейерной реализации модуля сумматора.}
-\label{fig:pipelined_multiplier}
+\label{fig:pipelined_summator}
 \end{figure}
 
 \subsubsection{Модуль умножения}
+
+На рисунке \ref{fig:pipelined_multiplier} представлена структурная схема 16-стадийной конвейерной реализации модуля умножения.  
 
 \begin{figure}[h]
 \centering
@@ -149,18 +153,7 @@
 
 \subsubsection{Модуль квадратного корня}
 
-\begin{figure}
-\centering
-\caption{Структурная схема конвейерной реализации модуля вычисления квадратного корня.}
-\label{fig:major_pipelined_sqrt}
-\end{figure}
-
-Регистры между всеми мажорными стадиями хранят следующую информацию:
-\begin{itemize}
-    \item входной операнд \texttt{x};
-    \item промежуточный результат \texttt{y\_i}, где $i$ --- номер стадии;
-    \item флаг валидности данных \texttt{valid}.
-\end{itemize}
+На рисунке \ref{fig:major_pipelined_sqrt} представлена структурная схема конвейерной реализации модуля вычисления квадратного корня. Она состоит из 8 мажорных стадий, каждая из которых сама является конвейером из двух стадий, как показано на рисунке \ref{fig:minor_pipelined_sqrt}. 
 
 \begin{figure}
 \centering
@@ -242,10 +235,79 @@
 
 \end{tikzpicture}
 \caption{Структурная схема конвейерной реализации мажорных стадий вычисления квадратного корня.}
+\label{fig:major_pipelined_sqrt}
+\end{figure}
+
+\begin{figure}
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[stage] (s0) {
+    \textbf{$\mu$-Stage 0}\\[2pt]
+    \scriptsize Shift y
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{$\mu$-Stage 1}\\[2pt]
+    \scriptsize Conditional sub\\
+    \scriptsize of b with stall
+};
+
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+
+\node[
+    draw=black!80,
+    rounded corners=5pt,
+    thick,
+    dashed,
+    inner sep=0.32cm,
+    fit=(s0) (r0) (s1)
+] (mstage) {};
+
+\node[
+    above=-0.16cm of mstage.north,
+    fill=white,
+    inner xsep=5pt,
+    inner ysep=1pt,
+    font=\sffamily\small\bfseries
+] {M-Stage i};
+
+\draw[->, thick] ([xshift=-0.65cm]mstage.west) node[left, lbl] {In} -- (mstage.west);
+\draw[->, thick] (mstage.east) -- ([xshift=0.65cm]mstage.east) node[right, lbl] {Out};
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации одной мажорной стадии вычисления квадратного корня.}
 \label{fig:minor_pipelined_sqrt}
 \end{figure}
 
+Регистры между всеми мажорными стадиями хранят следующую информацию:
+\begin{itemize}
+    \item входной операнд \texttt{x};
+    \item промежуточный результат \texttt{y\_i}, где $i$ --- номер стадии;
+    \item флаг валидности данных \texttt{valid}.
+\end{itemize}
+
 \subsubsection{Модуль кубического корня}
+
+На рисунке \ref{fig:major_pipelined_cbrt} представлена структурная схема конвейерной реализации модуля вычисления кубического корня. Она состоит из 6 мажорных стадий, каждая из которых сама является конвейером из четырёх стадний, как показано на рисунке \ref{fig:minor_pipelined_cbrt}. 
 
 \begin{figure}
 \centering
@@ -328,6 +390,92 @@
 \draw[->, thick] (r2.east) -- ++(0.45,0) |- ([xshift=-0.35cm, yshift=.8cm]s3.north west) |- (s3.west);
 
 \end{tikzpicture}
-\caption{Структурная схема конвейерной реализации модуля вычисления кубического корня.}
+\caption{Структурная схема конвейерной реализации мажорных стадий вычисления кубического корня.}
 \label{fig:major_pipelined_cbrt}
 \end{figure}
+
+\begin{figure}
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center},
+]
+
+\node[stage] (s0) {
+    \textbf{$\mu$-Stage 0}\\[2pt]
+    \scriptsize Shift y
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{$\mu$-Stage 1}\\[2pt]
+    \scriptsize Multiply $y$ by 3\\
+    \scriptsize with stall
+};
+\node[reg, right=0.22cm of s1] (r1) {\rotatebox{90}{\scriptsize\textbf{Reg 1}}};
+
+\node[stage, right=0.3cm of r1] (s2) {
+    \textbf{$\mu$-Stage 2}\\[2pt]
+    \scriptsize Multiply $y + 1$\\
+    \scriptsize by \texttt{b\_buf} with st.
+};
+\node[reg, right=0.22cm of s2] (r2) {\rotatebox{90}{\scriptsize\textbf{Reg 2}}};
+
+\node[stage, right=0.3cm of r2] (s3) {
+    \textbf{$\mu$-Stage 3}\\[2pt]
+    \scriptsize Conditional sub\\
+    \scriptsize of \texttt{b\_buf} with st.
+};
+
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+\draw[->, thick] (s1) -- (r1);
+\draw[->, thick] (r1) -- (s2);
+\draw[->, thick] (s2) -- (r2);
+\draw[->, thick] (r2) -- (s3);
+
+\node[
+    draw=black!80,
+    rounded corners=5pt,
+    thick,
+    dashed,
+    inner sep=0.32cm,
+    fit=(s0) (r0) (s1) (r1) (s2) (r2) (s3)
+] (mstage) {};
+
+\node[
+    above=-0.16cm of mstage.north,
+    fill=white,
+    inner xsep=5pt,
+    inner ysep=1pt,
+    font=\sffamily\small\bfseries
+] {M-Stage i};
+
+\draw[->, thick] ([xshift=-0.65cm]mstage.west) node[left, lbl] {In} -- (mstage.west);
+\draw[->, thick] (mstage.east) -- ([xshift=0.65cm]mstage.east) node[right, lbl] {Out};
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации одной мажорной стадии вычисления кубического корня.}
+\label{fig:minor_pipelined_cbrt}
+\end{figure}
+
+Регистры между всеми стадиями хранят следующую информацию:
+\begin{itemize}
+    \item входной операнд \texttt{x};
+    \item промежуточный результат \texttt{y\_i}, где $i$ --- номер стадии;
+    \item промежуточный результат \texttt{b\_buf\_i}, где $i$ --- номер стадии;
+    \item флаг валидности данных \texttt{valid}.
+\end{itemize}
