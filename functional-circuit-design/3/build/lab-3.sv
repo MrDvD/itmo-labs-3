@@ -83,7 +83,7 @@ module main
 		.x_sub_arg(sum_a1), .b_sub_arg(sum_b1),
 		.x_sub_res(sum_c)
 	);
-	cubic_root cbrt_instance(
+	cubic_root_pipelined cbrt_instance(
 		.clk(clk),
 		.start(cbrt_start),
 		.done(cbrt_done),
@@ -99,7 +99,7 @@ module main
 		.a_mul_arg(mul_a), .b_mul_arg(mul_b),
 		.c_mul_res(mul_c)
 	);
-	function_result fn_instance(
+	function_result_pipelined fn_instance(
 		.clk(clk),
 		.start(start_buf),
 		.done(done_buf_next),
@@ -211,8 +211,9 @@ module multiply_module_testbench;
 	
 	always @(posedge done) begin
 		$display("[multiply_module_testbench] #%0d: expected %0d, actual %0d", idx, test_outs[idx], c);
-		idx += 1;
 		start = 0;
+		#20;
+		idx += 1;
 	end
 	
 	multiplier_pipelined mul_instance(
@@ -254,8 +255,9 @@ module sqrt_module_testbench;
 	
 	always @(posedge done) begin
 		$display("[sqrt_module_testbench] #%0d: expected %0d, actual %0d", idx, test_data[1][idx], y);
-		idx += 1;
 		start = 0;
+		#20;
+		idx += 1;
 	end
 
 	square_root_pipelined sqrt_instance(
@@ -269,7 +271,7 @@ module sqrt_module_testbench;
 		.x_sub_res(c_sub)
 	);
 	
-	summator sum_instance(
+	summator_pipelined sum_instance(
 		.clk(clk),
 		.start(start_sub),
 		.done(done_sub),
@@ -311,8 +313,9 @@ module cbrt_module_testbench;
 	
 	always @(posedge done) begin
 		$display("[cbrt_module_testbench] #%0d: expected %0d, actual %0d", idx, test_data[1][idx], y);
-		idx += 1;
 		start = 0;
+		#20;
+		idx += 1;
 	end
 	
 	cubic_root_pipelined cbrt_instance(
@@ -330,7 +333,7 @@ module cbrt_module_testbench;
 		.c_mul_res(c_mul)
 	);
 	
-	summator sum_instance(
+	summator_pipelined sum_instance(
 		.clk(clk),
 		.start(start_sub),
 		.done(done_sub),
@@ -338,7 +341,7 @@ module cbrt_module_testbench;
 		.c(c_sub)
 	);
 	
-	multiplier mul_instance(
+	multiplier_pipelined mul_instance(
 		.clk(clk),
 		.start(start_mul),
 		.done(done_mul),
@@ -377,9 +380,10 @@ module function_result_testbench;
 	
 	always @(posedge done) begin
 		$display("[function_module_testbench] #%0d: expected %0d, actual %0d", idx, test_data[2][idx], c);
-		idx += 1;
 		reset = 1;
 		start = 0;
+		#20;
+		idx += 1;
 	end
 	
 	main test_main(
@@ -491,6 +495,8 @@ endmodule
 
 module sqrt_minor_stage0 (
 	input reg clk,
+	input bit stall_in,
+	output bit stall_out,
 	input reg valid_in,
 	input reg [15:0] x_in,
 	input reg [15:0] y_in,
@@ -500,11 +506,16 @@ module sqrt_minor_stage0 (
 );
 	reg [15:0] shifted_y;
 	assign shifted_y = y_in >> 1;
+	assign stall_out = stall_in;
 
 	always @(posedge clk) begin
-		valid_out <= valid_in;
-		x_out <= x_in;
-		y_out <= shifted_y;
+		if (!stall_in) begin
+			valid_out <= valid_in;
+			x_out <= x_in;
+			y_out <= shifted_y;
+		end else begin
+			valid_out <= 1'b0;
+		end
 	end
 endmodule
 
@@ -512,6 +523,8 @@ module sqrt_minor_stage1 #(
 	parameter reg [15:0] M_MASK = 16'h4000
 ) (
 	input reg clk,
+	input bit stall_in,
+	output bit stall_out,
 	input reg valid_in,
 	input reg [15:0] x_in,
 	input reg [15:0] y_in,
@@ -526,17 +539,20 @@ module sqrt_minor_stage1 #(
 );
 	typedef enum bit [1:0] {
 		WAIT_VALID,
-		SUB_WAIT
+		SUB_WAIT,
+		OUTPUT
 	} sub_state_t;
 
 	sub_state_t st, st_next;
 	reg [15:0] b_cand;
+	reg [15:0] b_hold;
+	reg [15:0] x_hold;
+	reg [15:0] y_hold;
 	reg need_sub;
 
-	always @* begin
-		b_cand = y_in | M_MASK;
-		need_sub = valid_in && (x_in >= b_cand);
-	end
+	assign b_cand = y_in | M_MASK;
+	assign need_sub = valid_in && (x_in >= b_cand);
+	assign stall_out = (st != WAIT_VALID);
 
 	always @(posedge clk) begin
 		st <= st_next;
@@ -544,12 +560,9 @@ module sqrt_minor_stage1 #(
 
 	always @* begin
 		st_next = st;
-		valid_out = 1'b0;
-		x_out = x_in;
-		y_out = y_in;
 		start_sub = 1'b0;
-		x_sub_arg = x_in;
-		b_sub_arg = -b_cand;
+		x_sub_arg = x_hold;
+		b_sub_arg = -b_hold;
 
 		case (st)
 			WAIT_VALID: begin
@@ -558,20 +571,20 @@ module sqrt_minor_stage1 #(
 						start_sub = 1'b1;
 						st_next = SUB_WAIT;
 					end else begin
-						valid_out = 1'b1;
-						x_out = x_in;
-						y_out = y_in;
+						st_next = OUTPUT;
 					end
 				end
 			end
 
 			SUB_WAIT: begin
-				x_sub_arg = x_in;
-				b_sub_arg = -b_cand;
+				start_sub = 1'b1;
 				if (done_sub) begin
-					valid_out = 1'b1;
-					x_out = x_sub_res;
-					y_out = y_in | M_MASK;
+					st_next = OUTPUT;
+				end
+			end
+
+			OUTPUT: begin
+				if (!stall_in) begin
 					st_next = WAIT_VALID;
 				end
 			end
@@ -581,12 +594,45 @@ module sqrt_minor_stage1 #(
 			end
 		endcase
 	end
+
+	always @(posedge clk) begin
+		case (st)
+			WAIT_VALID: begin
+				if (valid_in) begin
+					x_hold <= x_in;
+					y_hold <= y_in;
+					b_hold <= b_cand;
+					if (!need_sub) begin
+						x_out <= x_in;
+						y_out <= y_in;
+						valid_out <= 1'b1;
+					end
+				end
+			end
+
+			SUB_WAIT: begin
+				if (done_sub) begin
+					x_out <= x_sub_res;
+					y_out <= b_hold;
+					valid_out <= 1'b1;
+				end
+			end
+
+			OUTPUT: begin
+				if (!stall_in) begin
+					valid_out <= 1'b0;
+				end
+			end
+		endcase
+	end
 endmodule
 
 module sqrt_major_stage #(
 	parameter reg [15:0] M_MASK = 16'h4000
 ) (
 	input reg clk,
+	input bit stall_in,
+	output bit stall_out,
 	input reg valid_in,
 	input reg [15:0] x_in,
 	input reg [15:0] y_in,
@@ -602,9 +648,12 @@ module sqrt_major_stage #(
 	reg u0_valid;
 	reg [15:0] u0_x;
 	reg [15:0] u0_y;
+	bit u1_stall_out;
 
 	sqrt_minor_stage0 u_mu0 (
 		.clk(clk),
+		.stall_in(u1_stall_out),
+		.stall_out(stall_out),
 		.valid_in(valid_in),
 		.x_in(x_in),
 		.y_in(y_in),
@@ -617,6 +666,8 @@ module sqrt_major_stage #(
 		.M_MASK(M_MASK)
 	) u_mu1 (
 		.clk(clk),
+		.stall_in(stall_in),
+		.stall_out(u1_stall_out),
 		.valid_in(u0_valid),
 		.x_in(u0_x),
 		.y_in(u0_y),
@@ -631,57 +682,57 @@ module sqrt_major_stage #(
 	);
 endmodule
 
-module sub_arbiter (
+module sum_mutex (
 	input wire clk,
 	input wire req [0:7],
-	input wire [15:0] req_x [0:7],
+	input wire [15:0] req_a [0:7],
 	input wire [15:0] req_b [0:7],
-	output bit start_sub,
-	output reg [15:0] x_sub_arg,
-	output reg [15:0] b_sub_arg,
-	input wire done_sub,
-	output bit stage_done_sub [0:7]
+	output bit start_sum,
+	output reg [15:0] a_sum_arg,
+	output reg [15:0] b_sum_arg,
+	input wire done_sum,
+	output bit stage_done_sum [0:7]
 );
 	typedef enum bit {
 		FREE,
 		BUSY
-	} arb_state_t;
+	} state_t;
 
-	arb_state_t state, state_next;
+	state_t state, state_next;
 	reg [2:0] owner, owner_next;
-	reg [15:0] held_x, held_x_next;
+	reg [15:0] held_a, held_a_next;
 	reg [15:0] held_b, held_b_next;
 
 	always @(posedge clk) begin
 		state <= state_next;
 		owner <= owner_next;
-		held_x <= held_x_next;
+		held_a <= held_a_next;
 		held_b <= held_b_next;
 	end
 
 	always @* begin
 		state_next = state;
 		owner_next = owner;
-		held_x_next = held_x;
+		held_a_next = held_a;
 		held_b_next = held_b;
 
-		start_sub = 1'b0;
-		x_sub_arg = 16'b0;
-		b_sub_arg = 16'b0;
+		start_sum = 1'b0;
+		a_sum_arg = 16'b0;
+		b_sum_arg = 16'b0;
 
 		for (int k = 0; k < 8; k++) begin
-			stage_done_sub[k] = 1'b0;
+			stage_done_sum[k] = 1'b0;
 		end
 
 		case (state)
 			FREE: begin
 				for (int k = 7; k >= 0; k--) begin
-					if (req[k] && !start_sub) begin
-						start_sub = 1'b1;
-						x_sub_arg = req_x[k];
-						b_sub_arg = req_b[k];
+					if (req[k] && !start_sum) begin
+						start_sum = 1'b1;
+						a_sum_arg = req_a[k];
+						b_sum_arg = req_b[k];
 						owner_next = k[2:0];
-						held_x_next = req_x[k];
+						held_a_next = req_a[k];
 						held_b_next = req_b[k];
 						state_next = BUSY;
 					end
@@ -689,10 +740,10 @@ module sub_arbiter (
 			end
 
 			BUSY: begin
-				x_sub_arg = held_x;
-				b_sub_arg = held_b;
-				if (done_sub) begin
-					stage_done_sub[owner] = 1'b1;
+				a_sum_arg = held_a;
+				b_sum_arg = held_b;
+				if (done_sum) begin
+					stage_done_sum[owner] = 1'b1;
 					state_next = FREE;
 				end
 			end
@@ -720,15 +771,23 @@ module square_root_pipelined (
 	reg valid_bus [0:8];
 	reg [15:0] x_bus [0:8];
 	reg [15:0] y_bus [0:8];
+	bit stall_bus [0:8];
 
 	reg stage_start_sub [0:7];
-	reg stage_done_sub [0:7];
+	bit stage_done_sub [0:7];
 	reg [15:0] stage_x_arg [0:7];
 	reg [15:0] stage_b_arg [0:7];
 
-	assign valid_bus[0] = start;
+	bit prev_start = 1'b0;
+	always @(posedge clk) begin
+		prev_start <= start;
+	end
+	wire start_pulse = start && !prev_start;
+
+	assign valid_bus[0] = start_pulse;
 	assign x_bus[0] = x;
 	assign y_bus[0] = 16'b0;
+	assign stall_bus[8] = 1'b0;
 
 	genvar i;
 	generate
@@ -739,6 +798,8 @@ module square_root_pipelined (
 				.M_MASK(CUR_MASK)
 			) u_major (
 				.clk(clk),
+				.stall_in(stall_bus[i+1]),
+				.stall_out(stall_bus[i]),
 				.valid_in(valid_bus[i]),
 				.x_in(x_bus[i]),
 				.y_in(y_bus[i]),
@@ -754,16 +815,16 @@ module square_root_pipelined (
 		end
 	endgenerate
 
-	sub_arbiter u_sub_arbiter (
+	sum_mutex sub_mtx (
 		.clk(clk),
 		.req(stage_start_sub),
-		.req_x(stage_x_arg),
+		.req_a(stage_x_arg),
 		.req_b(stage_b_arg),
-		.start_sub(start_sub),
-		.x_sub_arg(x_sub_arg),
-		.b_sub_arg(b_sub_arg),
-		.done_sub(done_sub),
-		.stage_done_sub(stage_done_sub)
+		.start_sum(start_sub),
+		.a_sum_arg(x_sub_arg),
+		.b_sum_arg(b_sub_arg),
+		.done_sum(done_sub),
+		.stage_done_sum(stage_done_sub)
 	);
 
 	always @* begin
@@ -772,275 +833,728 @@ module square_root_pipelined (
 	end
 endmodule
 
-module cubic_root
-(
-	input wire clk,
-	input wire start,
-	output bit done,
-	input reg [15:0] x,
-	output reg [15:0] y,
-	
-	output bit start_sub,
-	input wire done_sub,
-	output reg [15:0] x_sub_arg, b_sub_arg,
-	input reg [15:0] x_sub_res,
-	
+module cbrt_minor_stage0 (
+	input reg clk,
+	input bit stall_in,
+	output bit stall_out,
+	input reg valid_in,
+	input reg [15:0] x_in,
+	input reg [15:0] y_in,
+	output reg valid_out,
+	output reg [15:0] x_out,
+	output reg [15:0] y_out
+);
+	reg [15:0] shifted_y;
+
+	assign shifted_y = y_in << 1;
+	assign stall_out = stall_in;
+
+	always @(posedge clk) begin
+		if (!stall_in) begin
+			valid_out <= valid_in;
+			x_out <= x_in;
+			y_out <= shifted_y;
+		end else begin
+			valid_out <= 1'b0;
+		end
+	end
+endmodule
+
+module cbrt_minor_stage1 (
+	input reg clk,
+	input bit stall_in,
+	output bit stall_out,
+	input reg valid_in,
+	input reg [15:0] x_in,
+	input reg [15:0] y_in,
+	output reg valid_out,
+	output reg [15:0] x_out,
+	output reg [15:0] y_out,
+	output reg [31:0] b_mul3_out,
 	output bit start_mul,
 	input wire done_mul,
-	output reg [15:0] a_mul_arg, b_mul_arg,
+	output reg [15:0] a_mul_arg,
+	output reg [15:0] b_mul_arg,
 	input reg [31:0] c_mul_res
 );
-	typedef enum bit [3:0] {
-		IDLE,
-		BRANCH_S,
-		SHIFT_Y,
-		MUL_3_BEGIN,
-		MUL_3_WAIT,
-		MUL_SQ_BEGIN,
-		MUL_SQ_WAIT,
-		FINISH_B,
-		BRANCH_X,
-		SUB_BEGIN,
-		SUB_WAIT,
-		END_BRANCH,
-		DONE
-	} state_t;
-	
-	state_t state, state_next;
-	bit [5:0] s, s_next;
-	reg [15:0] x_buf, x_buf_next;
-	reg [15:0] y_buf, y_buf_next;
-	reg [31:0] b_buf, b_buf_next;
-	bit is_sq, is_sq_next;
-	
+	typedef enum bit [1:0] {
+		WAIT_VALID,
+		MUL_WAIT,
+		OUTPUT
+	} mul_state_t;
+
+	mul_state_t st, st_next;
+	reg [15:0] x_hold;
+	reg [15:0] y_hold;
+
+	assign stall_out = (st != WAIT_VALID);
+
 	always @(posedge clk) begin
-		state <= state_next;
-		x_buf <= x_buf_next;
-		y_buf <= y_buf_next;
-		b_buf <= b_buf_next;
-		s <= s_next;
-		is_sq <= is_sq_next;
+		st <= st_next;
 	end
-	
+
 	always @* begin
-		state_next = state;
-		x_buf_next = x_buf;
-		y_buf_next = y_buf;
-		b_buf_next = b_buf;
-		is_sq_next = is_sq;
-		s_next = s;
-		
-		done = 0;
-		y = 0;
-		start_sub = 0;
-		x_sub_arg = x_buf;
-		b_sub_arg = shortint'(~b_buf + 1'b1);
-		start_mul = 0;
-		a_mul_arg = is_sq ? shortint'(b_buf) : 16'd3;
-		b_mul_arg = is_sq ? y_buf + 1'b1 : y_buf;
-		
-		case (state)
-			IDLE: begin
-				if (start) begin
-					y_buf_next = 0;
-					x_buf_next = x;
-					s_next = 5'd15;
-					state_next = BRANCH_S;
+		st_next = st;
+		start_mul = 1'b0;
+		a_mul_arg = 16'd3;
+		b_mul_arg = y_hold;
+
+		case (st)
+			WAIT_VALID: begin
+				if (valid_in) begin
+					a_mul_arg = 16'd3;
+					b_mul_arg = y_in;
+					start_mul = 1'b1;
+					st_next = MUL_WAIT;
 				end
 			end
-			
-			BRANCH_S: begin
-				if (s <= 15) begin
-					state_next = SHIFT_Y;
-				end else begin
-					state_next = DONE;
-				end
-			end
-			
-			SHIFT_Y: begin
-				y_buf_next <<= 1;
-				state_next = MUL_3_BEGIN;
-			end
-			
-			MUL_3_BEGIN: begin
-				is_sq_next = 0;
-				start_mul = 1;
-				state_next = MUL_3_WAIT;
-			end
-			
-			MUL_3_WAIT: begin
+
+			MUL_WAIT: begin
+				start_mul = 1'b1;
 				if (done_mul) begin
-					b_buf_next = c_mul_res;
-					state_next = MUL_SQ_BEGIN;
+					st_next = OUTPUT;
 				end
 			end
-			
-			MUL_SQ_BEGIN: begin
-				is_sq_next = 1;
-				start_mul = 1;
-				state_next = MUL_SQ_WAIT;
-			end
-			
-			MUL_SQ_WAIT: begin
-				if (done_mul) begin
-					b_buf_next = c_mul_res;
-					state_next = FINISH_B;
+
+			OUTPUT: begin
+				if (!stall_in) begin
+					st_next = WAIT_VALID;
 				end
 			end
-			
-			FINISH_B: begin
-				b_buf_next = (b_buf_next + 32'b1) << s;
-				state_next = BRANCH_X;
-			end
-			
-			BRANCH_X: begin
-				if (x_buf >= b_buf) begin
-					state_next = SUB_BEGIN;
-				end else begin
-					state_next = END_BRANCH;
-				end
-			end
-			
-			SUB_BEGIN: begin
-				start_sub = 1;
-				state_next = SUB_WAIT;
-			end
-			
-			SUB_WAIT: begin
-				if (done_sub) begin
-					x_buf_next = x_sub_res;
-					y_buf_next += 1'b1;
-					state_next = END_BRANCH;
-				end
-			end
-			
-			END_BRANCH: begin
-				s_next -= 2'd3;
-				state_next = BRANCH_S;
-			end
-			
-			DONE: begin
-				y = y_buf;
-				done = 1;
-				state_next = IDLE;
-			end
-			
+
 			default: begin
-				state_next = IDLE;
+				st_next = WAIT_VALID;
+			end
+		endcase
+	end
+
+	always @(posedge clk) begin
+		case (st)
+			WAIT_VALID: begin
+				if (valid_in) begin
+					x_hold <= x_in;
+					y_hold <= y_in;
+				end
+			end
+
+			MUL_WAIT: begin
+				if (done_mul) begin
+					x_out <= x_hold;
+					y_out <= y_hold;
+					b_mul3_out <= c_mul_res;
+					valid_out <= 1'b1;
+				end
+			end
+
+			OUTPUT: begin
+				if (!stall_in) begin
+					valid_out <= 1'b0;
+				end
 			end
 		endcase
 	end
 endmodule
 
-module function_result
-(
+module cbrt_minor_stage2 (
+	input reg clk,
+	input bit stall_in,
+	output bit stall_out,
+	input reg valid_in,
+	input reg [15:0] x_in,
+	input reg [15:0] y_in,
+	input reg [31:0] b_mul3_in,
+	output reg valid_out,
+	output reg [15:0] x_out,
+	output reg [15:0] y_out,
+	output reg [31:0] b_sq_out,
+	output bit start_mul,
+	input wire done_mul,
+	output reg [15:0] a_mul_arg,
+	output reg [15:0] b_mul_arg,
+	input reg [31:0] c_mul_res
+);
+	typedef enum bit [1:0] {
+		WAIT_VALID,
+		MUL_WAIT,
+		OUTPUT
+	} mul_state_t;
+
+	mul_state_t st, st_next;
+	reg [15:0] x_hold;
+	reg [15:0] y_hold;
+	reg [31:0] b_hold;
+
+	assign stall_out = (st != WAIT_VALID);
+
+	always @(posedge clk) begin
+		st <= st_next;
+	end
+
+	always @* begin
+		st_next = st;
+		start_mul = 1'b0;
+		a_mul_arg = b_hold[15:0];
+		b_mul_arg = y_hold + 16'd1;
+
+		case (st)
+			WAIT_VALID: begin
+				if (valid_in) begin
+					a_mul_arg = b_mul3_in[15:0];
+					b_mul_arg = y_in + 16'd1;
+					start_mul = 1'b1;
+					st_next = MUL_WAIT;
+				end
+			end
+
+			MUL_WAIT: begin
+				start_mul = 1'b1;
+				if (done_mul) begin
+					st_next = OUTPUT;
+				end
+			end
+
+			OUTPUT: begin
+				if (!stall_in) begin
+					st_next = WAIT_VALID;
+				end
+			end
+
+			default: begin
+				st_next = WAIT_VALID;
+			end
+		endcase
+	end
+
+	always @(posedge clk) begin
+		case (st)
+			WAIT_VALID: begin
+				if (valid_in) begin
+					x_hold <= x_in;
+					y_hold <= y_in;
+					b_hold <= b_mul3_in;
+				end
+			end
+
+			MUL_WAIT: begin
+				if (done_mul) begin
+					x_out <= x_hold;
+					y_out <= y_hold;
+					b_sq_out <= c_mul_res;
+					valid_out <= 1'b1;
+				end
+			end
+
+			OUTPUT: begin
+				if (!stall_in) begin
+					valid_out <= 1'b0;
+				end
+			end
+		endcase
+	end
+endmodule
+
+module cbrt_minor_stage3 #(
+	parameter int S_VAL = 15
+) (
+	input reg clk,
+	input bit stall_in,
+	output bit stall_out,
+	input reg valid_in,
+	input reg [15:0] x_in,
+	input reg [15:0] y_in,
+	input reg [31:0] b_sq_in,
+	output reg valid_out,
+	output reg [15:0] x_out,
+	output reg [15:0] y_out,
+	output bit start_sub,
+	input wire done_sub,
+	output reg [15:0] x_sub_arg,
+	output reg [15:0] b_sub_arg,
+	input reg [15:0] x_sub_res
+);
+	typedef enum bit [1:0] {
+		WAIT_VALID,
+		SUB_WAIT,
+		OUTPUT
+	} sub_state_t;
+
+	sub_state_t st, st_next;
+	reg [31:0] b_shifted;
+	reg [31:0] b_hold;
+	reg [15:0] x_hold;
+	reg [15:0] y_hold;
+	reg need_sub;
+
+	assign b_shifted = (b_sq_in + 32'd1) << S_VAL;
+	assign need_sub = valid_in && ({16'b0, x_in} >= b_shifted);
+	assign stall_out = (st != WAIT_VALID);
+
+	always @(posedge clk) begin
+		st <= st_next;
+	end
+
+	always @* begin
+		st_next = st;
+		start_sub = 1'b0;
+		x_sub_arg = x_hold;
+		b_sub_arg = -b_hold[15:0];
+
+		case (st)
+			WAIT_VALID: begin
+				if (valid_in) begin
+					if (need_sub) begin
+						start_sub = 1'b1;
+						st_next = SUB_WAIT;
+					end else begin
+						st_next = OUTPUT;
+					end
+				end
+			end
+
+			SUB_WAIT: begin
+				start_sub = 1'b1;
+				if (done_sub) begin
+					st_next = OUTPUT;
+				end
+			end
+
+			OUTPUT: begin
+				if (!stall_in) begin
+					st_next = WAIT_VALID;
+				end
+			end
+
+			default: begin
+				st_next = WAIT_VALID;
+			end
+		endcase
+	end
+
+	always @(posedge clk) begin
+		case (st)
+			WAIT_VALID: begin
+				if (valid_in) begin
+					x_hold <= x_in;
+					y_hold <= y_in;
+					b_hold <= b_shifted;
+					if (!need_sub) begin
+						x_out <= x_in;
+						y_out <= y_in;
+						valid_out <= 1'b1;
+					end
+				end
+			end
+
+			SUB_WAIT: begin
+				if (done_sub) begin
+					x_out <= x_sub_res;
+					y_out <= y_hold + 16'd1;
+					valid_out <= 1'b1;
+				end
+			end
+
+			OUTPUT: begin
+				if (!stall_in) begin
+					valid_out <= 1'b0;
+				end
+			end
+		endcase
+	end
+endmodule
+
+module cbrt_major_stage #(
+	parameter int S_VAL = 15
+) (
+	input reg clk,
+	input bit stall_in,
+	output bit stall_out,
+	input reg valid_in,
+	input reg [15:0] x_in,
+	input reg [15:0] y_in,
+	output reg valid_out,
+	output reg [15:0] x_out,
+	output reg [15:0] y_out,
+	output bit start_sub,
+	input wire done_sub,
+	output reg [15:0] x_sub_arg,
+	output reg [15:0] b_sub_arg,
+	input reg [15:0] x_sub_res,
+	output bit start_mul,
+	input wire done_mul,
+	output reg [15:0] a_mul_arg,
+	output reg [15:0] b_mul_arg,
+	input reg [31:0] c_mul_res
+);
+	reg u0_valid;
+	reg [15:0] u0_x;
+	reg [15:0] u0_y;
+	bit u1_stall_out;
+
+	reg u1_valid;
+	reg [15:0] u1_x;
+	reg [15:0] u1_y;
+	reg [31:0] u1_b_mul3;
+	bit u2_stall_out;
+
+	reg u2_valid;
+	reg [15:0] u2_x;
+	reg [15:0] u2_y;
+	reg [31:0] u2_b_sq;
+	bit u3_stall_out;
+
+	bit u1_start_mul;
+	reg [15:0] u1_a_mul;
+	reg [15:0] u1_b_mul;
+
+	bit u2_start_mul;
+	reg [15:0] u2_a_mul;
+	reg [15:0] u2_b_mul;
+
+	cbrt_minor_stage0 u_mu0 (
+		.clk(clk),
+		.stall_in(u1_stall_out),
+		.stall_out(stall_out),
+		.valid_in(valid_in),
+		.x_in(x_in),
+		.y_in(y_in),
+		.valid_out(u0_valid),
+		.x_out(u0_x),
+		.y_out(u0_y)
+	);
+
+	cbrt_minor_stage1 u_mu1 (
+		.clk(clk),
+		.stall_in(u2_stall_out),
+		.stall_out(u1_stall_out),
+		.valid_in(u0_valid),
+		.x_in(u0_x),
+		.y_in(u0_y),
+		.valid_out(u1_valid),
+		.x_out(u1_x),
+		.y_out(u1_y),
+		.b_mul3_out(u1_b_mul3),
+		.start_mul(u1_start_mul),
+		.done_mul(done_mul),
+		.a_mul_arg(u1_a_mul),
+		.b_mul_arg(u1_b_mul),
+		.c_mul_res(c_mul_res)
+	);
+
+	cbrt_minor_stage2 u_mu2 (
+		.clk(clk),
+		.stall_in(u3_stall_out),
+		.stall_out(u2_stall_out),
+		.valid_in(u1_valid),
+		.x_in(u1_x),
+		.y_in(u1_y),
+		.b_mul3_in(u1_b_mul3),
+		.valid_out(u2_valid),
+		.x_out(u2_x),
+		.y_out(u2_y),
+		.b_sq_out(u2_b_sq),
+		.start_mul(u2_start_mul),
+		.done_mul(done_mul),
+		.a_mul_arg(u2_a_mul),
+		.b_mul_arg(u2_b_mul),
+		.c_mul_res(c_mul_res)
+	);
+
+	cbrt_minor_stage3 #(
+		.S_VAL(S_VAL)
+	) u_mu3 (
+		.clk(clk),
+		.stall_in(stall_in),
+		.stall_out(u3_stall_out),
+		.valid_in(u2_valid),
+		.x_in(u2_x),
+		.y_in(u2_y),
+		.b_sq_in(u2_b_sq),
+		.valid_out(valid_out),
+		.x_out(x_out),
+		.y_out(y_out),
+		.start_sub(start_sub),
+		.done_sub(done_sub),
+		.x_sub_arg(x_sub_arg),
+		.b_sub_arg(b_sub_arg),
+		.x_sub_res(x_sub_res)
+	);
+
+	always @* begin
+		start_mul = 1'b0;
+		a_mul_arg = 16'b0;
+		b_mul_arg = 16'b0;
+
+		if (u1_start_mul) begin
+			start_mul = 1'b1;
+			a_mul_arg = u1_a_mul;
+			b_mul_arg = u1_b_mul;
+		end
+		if (u2_start_mul) begin
+			start_mul = 1'b1;
+			a_mul_arg = u2_a_mul;
+			b_mul_arg = u2_b_mul;
+		end
+	end
+endmodule
+
+module cubic_root_pipelined (
 	input wire clk,
 	input wire start,
 	output bit done,
-	input reg [15:0] a, b,
+	input reg [15:0] x,
+	output reg [15:0] y,
+
+	output bit start_sub,
+	input wire done_sub,
+	output reg [15:0] x_sub_arg,
+	output reg [15:0] b_sub_arg,
+	input reg [15:0] x_sub_res,
+
+	output bit start_mul,
+	input wire done_mul,
+	output reg [15:0] a_mul_arg,
+	output reg [15:0] b_mul_arg,
+	input reg [31:0] c_mul_res
+);
+	reg valid_bus [0:6];
+	reg [15:0] x_bus [0:6];
+	reg [15:0] y_bus [0:6];
+	bit stall_bus [0:6];
+
+	wire mtx_req [0:7];
+	wire [15:0] mtx_req_a [0:7];
+	wire [15:0] mtx_req_b [0:7];
+	bit mtx_stage_done [0:7];
+
+	reg stage_start_sub [0:5];
+	bit stage_done_sub [0:5];
+	reg [15:0] stage_x_arg [0:5];
+	reg [15:0] stage_b_arg [0:5];
+
+	bit stage_start_mul [0:5];
+	reg [15:0] stage_a_mul [0:5];
+	reg [15:0] stage_b_mul [0:5];
+
+	bit prev_start = 1'b0;
+	always @(posedge clk) begin
+		prev_start <= start;
+	end
+	wire start_pulse = start && !prev_start;
+
+	assign valid_bus[0] = start_pulse;
+	assign x_bus[0] = x;
+	assign y_bus[0] = 16'b0;
+	assign stall_bus[6] = 1'b0;
+
+	genvar i;
+	generate
+		for (i = 0; i < 6; i++) begin : gen_major_stages_cbrt
+			localparam int CUR_S = 15 - 3 * i;
+
+			cbrt_major_stage #(
+				.S_VAL(CUR_S)
+			) u_major (
+				.clk(clk),
+				.stall_in(stall_bus[i+1]),
+				.stall_out(stall_bus[i]),
+				.valid_in(valid_bus[i]),
+				.x_in(x_bus[i]),
+				.y_in(y_bus[i]),
+				.valid_out(valid_bus[i+1]),
+				.x_out(x_bus[i+1]),
+				.y_out(y_bus[i+1]),
+				.start_sub(stage_start_sub[i]),
+				.done_sub(stage_done_sub[i]),
+				.x_sub_arg(stage_x_arg[i]),
+				.b_sub_arg(stage_b_arg[i]),
+				.x_sub_res(x_sub_res),
+				.start_mul(stage_start_mul[i]),
+				.done_mul(done_mul),
+				.a_mul_arg(stage_a_mul[i]),
+				.b_mul_arg(stage_b_mul[i]),
+				.c_mul_res(c_mul_res)
+			);
+
+			assign mtx_req[i] = stage_start_sub[i];
+			assign mtx_req_a[i] = stage_x_arg[i];
+			assign mtx_req_b[i] = stage_b_arg[i];
+			always @* begin
+				stage_done_sub[i] = mtx_stage_done[i];
+			end
+		end
+	endgenerate
+
+	assign mtx_req[6] = 1'b0;
+	assign mtx_req_a[6] = 16'b0;
+	assign mtx_req_b[6] = 16'b0;
+	assign mtx_req[7] = 1'b0;
+	assign mtx_req_a[7] = 16'b0;
+	assign mtx_req_b[7] = 16'b0;
+
+	sum_mutex sub_mtx (
+		.clk(clk),
+		.req(mtx_req),
+		.req_a(mtx_req_a),
+		.req_b(mtx_req_b),
+		.start_sum(start_sub),
+		.a_sum_arg(x_sub_arg),
+		.b_sum_arg(b_sub_arg),
+		.done_sum(done_sub),
+		.stage_done_sum(mtx_stage_done)
+	);
+
+	always @* begin
+		start_mul = 1'b0;
+		a_mul_arg = 16'b0;
+		b_mul_arg = 16'b0;
+
+		for (int k = 5; k >= 0; k--) begin
+			if (stage_start_mul[k] && !start_mul) begin
+				start_mul = 1'b1;
+				a_mul_arg = stage_a_mul[k];
+				b_mul_arg = stage_b_mul[k];
+			end
+		end
+	end
+
+	always @* begin
+		done = valid_bus[6];
+		y = valid_bus[6] ? y_bus[6] : 16'b0;
+	end
+endmodule
+
+module function_result_pipelined (
+	input wire clk,
+	input wire start,
+	output bit done,
+	input reg [15:0] a,
+	input reg [15:0] b,
 	output reg [15:0] c,
-	
+
 	output bit start_add,
 	input wire done_add,
-	output reg [15:0] a_add_arg, b_add_arg,
+	output reg [15:0] a_add_arg,
+	output reg [15:0] b_add_arg,
 	input reg [15:0] c_add_res,
-	
+
 	output bit start_sqrt,
 	input wire done_sqrt,
 	output reg [15:0] x_sqrt_arg,
 	input reg [15:0] y_sqrt_res,
-	
+
 	output bit start_cbrt,
 	input wire done_cbrt,
 	output reg [15:0] x_cbrt_arg,
 	input reg [15:0] y_cbrt_res
 );
-	typedef enum bit [3:0] {
-		IDLE,
-		SQRT_BEGIN,
-		SQRT_WAIT,
-		CBRT_BEGIN,
-		CBRT_WAIT,
-		ADD_BEGIN,
-		ADD_WAIT,
-		DONE
-	} state_t;
-	
-	state_t state, state_next;
-	reg [15:0] a_buf, a_buf_next;
-	reg [15:0] b_buf, b_buf_next;
-	
+	bit prev_start = 1'b0;
 	always @(posedge clk) begin
-		state <= state_next;
-		a_buf <= a_buf_next;
-		b_buf <= b_buf_next;
+		prev_start <= start;
 	end
-	
+	wire start_pulse = start && !prev_start;
+
+	bit cbrt_valid_q;
+	reg [15:0] cbrt_reg_q;
+	bit sqrt_valid_q;
+	reg [15:0] sqrt_reg_q;
+
+	bit both_ready;
+	assign both_ready = cbrt_valid_q && sqrt_valid_q;
+
+	typedef enum bit [1:0] {
+		IDLE,
+		ADD_WAIT,
+		OUTPUT
+	} add_state_t;
+
+	add_state_t st, st_next;
+	reg [15:0] a_hold, b_hold;
+	reg [15:0] out_reg_q;
+	bit out_valid_q;
+
+	always @(posedge clk) begin
+		st <= st_next;
+	end
+
+	always @(posedge clk) begin
+		if (start_pulse) begin
+			cbrt_valid_q <= 1'b0;
+			sqrt_valid_q <= 1'b0;
+		end else begin
+			if (done_cbrt) begin
+				cbrt_reg_q <= y_cbrt_res;
+				cbrt_valid_q <= 1'b1;
+			end
+			if (done_sqrt) begin
+				sqrt_reg_q <= y_sqrt_res;
+				sqrt_valid_q <= 1'b1;
+			end
+			if (st == ADD_WAIT && done_add) begin
+				cbrt_valid_q <= 1'b0;
+				sqrt_valid_q <= 1'b0;
+			end
+		end
+	end
+
+	always @(posedge clk) begin
+		if (st == IDLE && both_ready) begin
+			a_hold <= cbrt_reg_q;
+			b_hold <= sqrt_reg_q;
+		end
+		if (st == ADD_WAIT && done_add) begin
+			out_reg_q <= c_add_res;
+			out_valid_q <= 1'b1;
+		end else if (st == OUTPUT) begin
+			out_valid_q <= 1'b0;
+		end
+	end
+
 	always @* begin
-		state_next = state;
-		a_buf_next = a_buf;
-		b_buf_next = b_buf;
-		
-		done = 0;
-		c = 0;
-		start_add = 0;
-		a_add_arg = 0;
-		b_add_arg = 0;
-		start_sqrt = 0;
-		x_sqrt_arg = 0;
-		start_cbrt = 0;
-		x_cbrt_arg = 0;
-		
-		case (state)
+		st_next = st;
+		start_cbrt = 1'b0;
+		x_cbrt_arg = 16'b0;
+		start_sqrt = 1'b0;
+		x_sqrt_arg = 16'b0;
+		start_add = 1'b0;
+		a_add_arg = 16'b0;
+		b_add_arg = 16'b0;
+		done = 1'b0;
+		c = 16'b0;
+
+		if (start_pulse) begin
+			start_cbrt = 1'b1;
+			x_cbrt_arg = a;
+			start_sqrt = 1'b1;
+			x_sqrt_arg = b;
+		end
+
+		case (st)
 			IDLE: begin
-				if (start) begin
-					state_next = SQRT_BEGIN;
+				if (both_ready) begin
+					start_add = 1'b1;
+					a_add_arg = cbrt_reg_q;
+					b_add_arg = sqrt_reg_q;
+					st_next = ADD_WAIT;
 				end
 			end
-			
-			SQRT_BEGIN: begin
-				x_sqrt_arg = b;
-				start_sqrt = 1;
-				state_next = SQRT_WAIT;
-			end
-			
-			SQRT_WAIT: begin
-				if (done_sqrt) begin
-					b_buf_next = y_sqrt_res;
-					state_next = CBRT_BEGIN;
-				end
-			end
-			
-			CBRT_BEGIN: begin
-				x_cbrt_arg = a;
-				start_cbrt = 1;
-				state_next = CBRT_WAIT;
-			end
-			
-			CBRT_WAIT: begin
-				if (done_cbrt) begin
-					a_buf_next = y_cbrt_res;
-					state_next = ADD_BEGIN;
-				end
-			end
-			
-			ADD_BEGIN: begin
-				a_add_arg = a_buf;
-				b_add_arg = b_buf;
-				start_add = 1;
-				state_next = ADD_WAIT;
-			end
-			
+
 			ADD_WAIT: begin
+				start_add = 1'b1;
+				a_add_arg = a_hold;
+				b_add_arg = b_hold;
 				if (done_add) begin
-					done = 1;
-					c = c_add_res;
-					state_next = IDLE;
+					st_next = OUTPUT;
 				end
 			end
-			
+
+			OUTPUT: begin
+				done = out_valid_q;
+				c = out_reg_q;
+				st_next = IDLE;
+			end
+
 			default: begin
-				state_next = IDLE;
+				st_next = IDLE;
 			end
 		endcase
 	end
