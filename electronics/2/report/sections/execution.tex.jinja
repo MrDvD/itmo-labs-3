@@ -36,7 +36,7 @@
 }
   $R$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $I(0+)$ & $I(\infty)$ & $U_C(0+)$ & $U_C(\infty)$ & $\tau$ \\
   Ом & мкФ & & мА & мА & В & В & мкс \\
-  \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & & & & & \\
+  \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & 40 & 0 & $-3$ & 3 & 5989 \\
   & & расч & & & & & \\
 \end{tblr}
 \end{table}
@@ -73,9 +73,9 @@
   vlines,
   row{1-2} = {bg=gray!15}
 }
-  $R$ & $L$ & \SetCell[r=2]{c} {Тип\\данных} & $I(0+)$ & $I(\infty)$ & $U_C(0+)$ & $U_C(\infty)$ & $\tau$ \\
+  $R$ & $L$ & \SetCell[r=2]{c} {Тип\\данных} & $I(0+)$ & $I(\infty)$ & $U_L(0+)$ & $U_L(\infty)$ & $\tau$ \\
   Ом & мГн & & мА & мА & В & В & мкс \\
-  \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & & & & & \\
+  \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & $-20$ & 20 & 6 & 0 & 6038 \\
   & & расч & & & & & \\
 \end{tblr}
 \end{table}
@@ -114,7 +114,7 @@
 }
   $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $U_C(0+)$ & $U_L(0+)$ & $I(0+)$ & $3\tau$ \\
   Ом & мГн & мкФ & мА & мА & В & А & мкс \\
-  \SetCell[r=2]{c} & \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & & & & \\
+  \SetCell[r=2]{c} & \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & $-3$ & 6 & 0 &  \\
   & & & расч & & & & \\
 \end{tblr}
 \end{table}
@@ -139,6 +139,11 @@
     \label{fig:rlc-osc-oscillogram}
 \end{figure}
 
+Дополнительно экспериментально определены следующие значения:
+\[
+  T=39.02 \text{ [мс]}, \quad Im_1=5.6617 \text{ [В]}, \quad Im_2=3.5255 \text{ [В]}
+\]
+
 По полученным данным была заполнена таблица \ref{tab:rlc-osc}, в которой представлены результаты исследования колебательного контура.
 
 \begin{table}[h]
@@ -153,7 +158,7 @@
 }
   $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $\delta$ & $\omega_c$ \\
   Ом & мГн & мкФ & & $1/\text{с}$ & $1/\text{с}$ \\
-  \SetCell[r=2]{c} & \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & & \\
+  \SetCell[r=2]{c} & \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & $12.139$ & $161.025$ \\
   & & & расч & & \\
 \end{tblr}
 \end{table}
