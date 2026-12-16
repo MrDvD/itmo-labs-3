@@ -6,7 +6,6 @@ module main
 	input wire start, reset,
 	input reg[15:0] a, b,
 	output reg[16:0] c,
-	output reg[16:0] fictious_c,
 	output wire done,
 	output wire start_status,
 	output reg [7:0] seg_sel,
@@ -45,7 +44,6 @@ module main
 	always @* begin
 		result_buf_next = result_buf;
 		start_buf_next = start_buf;
-		fictious_c = c;
 		if (done) begin
 			result_buf_next = c;
 		end
@@ -132,6 +130,57 @@ module main
 	seg_indicator inds(
 		.clk(clk),
 		.result(result_buf),
+		.seg_sel(seg_sel),
+		.seg_data(seg_data)
+	);
+endmodule
+
+module main_hardcode
+(
+	input wire clk,
+	input wire RESET,
+	input wire KEY1,
+	input wire KEY2,
+	input wire [15:0] a,
+	input wire [15:0] b,
+	output wire [16:0] c,
+	output wire [16:0] fictious_c,
+	output wire LED2,
+	output wire LED3,
+	output wire [7:0] seg_sel,
+	output wire [7:0] seg_data
+);
+	reg [15:0] test_data [0:2][0:9] = '{
+		'{16'd8, 16'd512, 16'd0, 16'd65535, 16'd65535, 16'd27, 16'd1, 16'd1000, 16'd2, 16'd65535},
+		'{16'd4, 16'd49,  16'd1, 16'd65535, 16'd0,     16'd16, 16'd0, 16'd10000, 16'd2, 16'd1},
+		'{16'd4, 16'd15,  16'd1, 16'd295,   16'd40,    16'd7,  16'd1, 16'd110,  16'd2, 16'd41}
+	};
+
+	reg [3:0] idx = 4'd0;
+	reg key2_prev = 1'b1;
+
+	assign fictious_c = a + b;
+
+	always @(posedge clk) begin
+		key2_prev <= KEY2;
+
+		if (!RESET) begin
+			idx <= 4'd0;
+		end else if (key2_prev && !KEY2) begin
+			idx <= (idx == 4'd9) ? 4'd0 : (idx + 4'd1);
+		end
+	end
+
+	main dut
+	(
+		.clk(clk),
+		.start(KEY1),
+		.reset(RESET),
+		.a(~test_data[0][idx]),
+		.b(~test_data[1][idx]),
+		.c(c),
+		.done(LED3),
+		.start_status(LED2),
 		.seg_sel(seg_sel),
 		.seg_data(seg_data)
 	);

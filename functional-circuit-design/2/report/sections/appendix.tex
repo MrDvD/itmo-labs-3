@@ -826,6 +826,198 @@ endmodule
 \end{minted}
 \end{code}
 
+\begin{code}
+\caption{Модуль верхнего уровня.}
+\label{lst:top_module}
+\begin{minted}{verilog}
+module main
+(
+    input wire clk,
+    input wire start, reset,
+    input reg[15:0] a, b,
+    output reg[16:0] c,
+    output wire done,
+    output wire start_status,
+    output reg [7:0] seg_sel,
+    output reg [7:0] seg_data
+);
+    wire sum_start, sum_done;
+    reg[15:0] sum_a, sum_b, sum_c;
+    wire sum_done1, sum_done2, sum_done3;
+    wire sum_start1, sum_start2, sum_start3;
+    reg[15:0] sum_a1, sum_a2, sum_a3;
+    reg[15:0] sum_b1, sum_b2, sum_b3;
+    reg start_buf, start_buf_next;
+    reg done_buf, done_buf_next;
+    
+    reg[31:0] mul_c;
+    reg[15:0] mul_a, mul_b;
+    wire mul_start, mul_done;
+    
+    wire sqrt_start, sqrt_done;
+    wire cbrt_start, cbrt_done;
+    
+    reg[15:0] sqrt_x, sqrt_y;
+    reg[15:0] cbrt_x, cbrt_y;
+    
+    reg[16:0] result_buf, result_buf_next;
+    
+    always @(posedge clk) begin
+        result_buf <= result_buf_next;
+        start_buf <= start_buf_next;
+        done_buf <= done_buf_next;
+    end
+    
+    assign done = done_buf;
+    assign start_status = start_buf;
+    
+    always @* begin
+        result_buf_next = result_buf;
+        start_buf_next = start_buf;
+        if (done) begin
+            result_buf_next = c;
+        end
+        if (~start) begin
+            start_buf_next = 1;
+        end
+        if (~reset) begin
+            start_buf_next = 0;
+        end
+    end
+    
+    summator sum_instance(
+        .clk(clk),
+        .start(sum_start),
+        .done(sum_done),
+        .a(sum_a), .b(sum_b),
+        .c(sum_c)
+    );
+    multiplier mul_instance(
+        .clk(clk),
+        .start(mul_start),
+        .done(mul_done),
+        .a(mul_a), .b(mul_b),
+        .c(mul_c)
+    );
+    
+    square_root sqrt_instance(
+        .clk(clk),
+        .start(sqrt_start),
+        .done(sqrt_done),
+        .x(sqrt_x), .y(sqrt_y),
+        
+        .start_sub(sum_start1),
+        .done_sub(sum_done),
+        .x_sub_arg(sum_a1), .b_sub_arg(sum_b1),
+        .x_sub_res(sum_c)
+    );
+    cubic_root cbrt_instance(
+        .clk(clk),
+        .start(cbrt_start),
+        .done(cbrt_done),
+        .x(cbrt_x), .y(cbrt_y),
+        
+        .start_sub(sum_start2),
+        .done_sub(sum_done),
+        .x_sub_arg(sum_a2), .b_sub_arg(sum_b2),
+        .x_sub_res(sum_c),
+        
+        .start_mul(mul_start),
+        .done_mul(mul_done),
+        .a_mul_arg(mul_a), .b_mul_arg(mul_b),
+        .c_mul_res(mul_c)
+    );
+    function_result fn_instance(
+        .clk(clk),
+        .start(start_buf),
+        .done(done_buf_next),
+        .a(~a), .b(~b),
+        .c(c),
+        
+        .start_add(sum_start3),
+        .done_add(sum_done),
+        .a_add_arg(sum_a3), .b_add_arg(sum_b3),
+        .c_add_res(sum_c),
+        
+        .start_sqrt(sqrt_start),
+        .done_sqrt(sqrt_done),
+        .x_sqrt_arg(sqrt_x),
+        .y_sqrt_res(sqrt_y),
+        
+        .start_cbrt(cbrt_start),
+        .done_cbrt(cbrt_done),
+        .x_cbrt_arg(cbrt_x),
+        .y_cbrt_res(cbrt_y)
+    );
+    
+    multiplexer sum_ctrl(
+        .a1(sum_a1), .b1(sum_b1), .a2(sum_a2), .b2(sum_b2), .a3(sum_a3), .b3(sum_b3),
+        .start1(sum_start1), .start2(sum_start2), .start3(sum_start3),
+        .a(sum_a), .b(sum_b),
+        .start(sum_start)
+    );
+    
+    seg_indicator inds(
+        .clk(clk),
+        .result(result_buf),
+        .seg_sel(seg_sel),
+        .seg_data(seg_data)
+    );
+endmodule
+
+module main_hardcode
+(
+    input wire clk,
+    input wire RESET,
+    input wire KEY1,
+    input wire KEY2,
+    input wire [15:0] a,
+    input wire [15:0] b,
+    output wire [16:0] c,
+    output wire [16:0] fictious_c,
+    output wire LED2,
+    output wire LED3,
+    output wire [7:0] seg_sel,
+    output wire [7:0] seg_data
+);
+    reg [15:0] test_data [0:2][0:9] = '{
+        '{16'd8, 16'd512, 16'd0, 16'd65535, 16'd65535, 16'd27, 16'd1, 16'd1000, 16'd2, 16'd65535},
+        '{16'd4, 16'd49,  16'd1, 16'd65535, 16'd0,     16'd16, 16'd0, 16'd10000, 16'd2, 16'd1},
+        '{16'd4, 16'd15,  16'd1, 16'd295,   16'd40,    16'd7,  16'd1, 16'd110,  16'd2, 16'd41}
+    };
+
+    reg [3:0] idx = 4'd0;
+    reg key2_prev = 1'b1;
+
+    assign fictious_c = a + b;
+
+    always @(posedge clk) begin
+        key2_prev <= KEY2;
+
+        if (!RESET) begin
+            idx <= 4'd0;
+        end else if (key2_prev && !KEY2) begin
+            idx <= (idx == 4'd9) ? 4'd0 : (idx + 4'd1);
+        end
+    end
+
+    main dut
+    (
+        .clk(clk),
+        .start(KEY1),
+        .reset(RESET),
+        .a(~test_data[0][idx]),
+        .b(~test_data[1][idx]),
+        .c(c),
+        .done(LED3),
+        .start_status(LED2),
+        .seg_sel(seg_sel),
+        .seg_data(seg_data)
+    );
+endmodule
+\end{minted}
+\end{code}
+
 \section{Расчёт области допустимых значений}
 \label{app:domain}
 
