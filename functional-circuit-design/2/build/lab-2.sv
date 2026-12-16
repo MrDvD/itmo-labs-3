@@ -5,6 +5,7 @@ module main
 	input wire clk,
 	input wire start, reset,
 	input reg[15:0] a, b,
+	input reg[4:0] test_num,
 	output reg[16:0] c,
 	output wire done,
 	output wire start_status,
@@ -32,25 +33,33 @@ module main
 	
 	reg[16:0] result_buf, result_buf_next;
 	
-	always @(posedge clk) begin
-		result_buf <= result_buf_next;
-		start_buf <= start_buf_next;
-		done_buf <= done_buf_next;
+	always @(posedge clk or posedge reset) begin
+		 if (reset) begin
+			  done_buf <= 1'b0;
+			  result_buf <= 17'd0;
+		 end else if (done_buf_next) begin
+			  done_buf <= 1'b1;
+			  result_buf <= c;
+		 end
+	end
+
+	always @(posedge clk or posedge reset) begin
+		if (reset) begin
+			start_buf  <= 1'b0;
+		end else begin
+			start_buf  <= start_buf_next;
+		end
 	end
 	
 	assign done = done_buf;
 	assign start_status = start_buf;
 	
 	always @* begin
-		result_buf_next = result_buf;
 		start_buf_next = start_buf;
-		if (done) begin
-			result_buf_next = c;
-		end
-		if (~start) begin
+		if (start) begin
 			start_buf_next = 1;
 		end
-		if (~reset) begin
+		if (reset) begin
 			start_buf_next = 0;
 		end
 	end
@@ -101,7 +110,7 @@ module main
 		.clk(clk),
 		.start(start_buf),
 		.done(done_buf_next),
-		.a(~a), .b(~b),
+		.a(a), .b(b),
 		.c(c),
 		
 		.start_add(sum_start3),
@@ -130,6 +139,7 @@ module main
 	seg_indicator inds(
 		.clk(clk),
 		.result(result_buf),
+		.test_num(test_num),
 		.seg_sel(seg_sel),
 		.seg_data(seg_data)
 	);
@@ -164,7 +174,7 @@ module main_hardcode
 	always @(posedge clk) begin
 		key2_prev <= KEY2;
 
-		if (!RESET) begin
+		if (~RESET) begin
 			idx <= 4'd0;
 		end else if (key2_prev && !KEY2) begin
 			idx <= (idx == 4'd9) ? 4'd0 : (idx + 4'd1);
@@ -174,10 +184,11 @@ module main_hardcode
 	main dut
 	(
 		.clk(clk),
-		.start(KEY1),
-		.reset(RESET),
-		.a(~test_data[0][idx]),
-		.b(~test_data[1][idx]),
+		.start(~KEY1),
+		.reset(~RESET),
+		.a(test_data[0][idx]),
+		.b(test_data[1][idx]),
+		.test_num(idx),
 		.c(c),
 		.done(LED3),
 		.start_status(LED2),
@@ -431,8 +442,8 @@ module function_result_testbench;
 	end
 	
 	main test_main(
-		.clk(clk), .start(~start), .reset(~reset), .done(done),
-		.a(~a), .b(~b), .c(c)
+		.clk(clk), .start(start), .reset(reset), .done(done),
+		.a(a), .b(b), .c(c)
 	);
 endmodule
 
@@ -998,6 +1009,7 @@ endmodule
 module seg_indicator
 (
 	input wire clk,
+	input reg [4:0] test_num,
 	input reg [15:0] result,
 	output reg [7:0] seg_sel,
 	output reg [7:0] seg_data
@@ -1005,7 +1017,8 @@ module seg_indicator
 	typedef enum bit [3:0] {
 		HIGH_DIGIT,
 		MID_DIGIT,
-		LOW_DIGIT
+		LOW_DIGIT,
+		TEST_NUM
 	} state_t;
 	
 	state_t state, state_next;
@@ -1043,6 +1056,12 @@ module seg_indicator
 			HIGH_DIGIT: begin
 				seg_sel = 8'b11111011;
 				current_digit = 4'((result / 16'd100) % 16'd10);
+				state_next = TEST_NUM;
+			end
+			
+			TEST_NUM: begin
+				seg_sel = 8'b01111111;
+				current_digit = test_num;
 				state_next = LOW_DIGIT;
 			end
 			
