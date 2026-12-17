@@ -1,0 +1,384 @@
+\section{Выполнение работы}
+
+\subsection{Исследование переходных процессов}
+
+\subsubsection{RC-цепь}
+
+В приложении LTspice была собрана RC-цепь, представленная на рисунке \ref{fig:rc-circuit}.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.6\textwidth]{\VAR{ schemas_paths[0] }}
+    \caption{Схема RC-цепи в LTspice.}
+    \label{fig:rc-circuit}
+\end{figure}
+
+В результате измерений на рисунке \ref{fig:rc-oscillogram} были получены осциллограммы:
+\begin{itemize}
+    \item напряжения на нагрузке \textit{(синяя кривая)};
+    \item напряжения на реактивном элементе \textit{(зелёная кривая)};
+    \item тока в цепи \textit{(красная кривая)}.
+\end{itemize}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ oscillograms_paths[0] }}
+    \caption{Осциллограммы для RC-цепи.}
+    \label{fig:rc-oscillogram}
+\end{figure}
+
+Для проведения расчётов тех же величин были использованы формулы из таблицы~\ref{tab:formulas-rc}.
+
+\begin{table}
+\centering
+\caption{Формулы для расчёта переходных процессов в RC-цепи.}
+\label{tab:formulas-rc}
+\begin{tblr}{
+  colspec = {*{2}{c}X[l,m]},
+  hlines,
+  vlines,
+  row{1} = {bg=gray!15}
+}
+  Параметр & Формула & Описание \\
+  $I(0+)$ & $\dfrac{2U}{R_1}$ & Начальное значение тока \\
+  $I(\infty)$ & $0$ & Установившееся значение тока \\
+  $U_C(0+)$ & $-U_m$ & Начальное значение напряжения на конденсаторе \\
+  $U_C(\infty)$ & $U_m$ & Установившееся значение напряжения на конденсаторе \\
+  $\tau$ & $R_1C$ & Время затухания \\
+\end{tblr}
+\end{table}
+
+По полученным данным была заполнена таблица \ref{tab:transients-rc}, в которой представлены результаты переходных процессов для RC-цепи.
+
+\begin{table}[h]
+\centering
+\caption{Результаты переходных процессов для RC-цепи.}
+\label{tab:transients-rc}
+\begin{tblr}{
+  colspec = {*{8}{c}},
+  hlines,
+  vlines,
+  row{1-2} = {bg=gray!15}
+}
+  $R$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $I(0+)$ & $I(\infty)$ & $U_C(0+)$ & $U_C(\infty)$ & $\tau$ \\
+  Ом & мкФ & & мА & мА & В & В & мкс \\
+  \SetCell[r=2]{c} \VAR{ transient.R_1 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & 40 & 0 & $-3$ & 3 & 5989 \\
+  & & расч & $\VAR{ (1e3 * transient_values.RC.I0) | round(2) }$ & $\VAR{ transient_values.RC.Iinf | round(2) }$ & $\VAR{ transient_values.RC.U0 | round(2) }$ & $\VAR{ transient_values.RC.Uinf | round(2) }$ & $\VAR{ (1e6 * transient_values.RC.t) | int }$ \\
+\end{tblr}
+\end{table}
+
+\subsubsection{RL-цепь}
+
+В приложении LTspice была собрана RL-цепь, представленная на рисунке \ref{fig:rl-circuit}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.6\textwidth]{\VAR{ schemas_paths[1] }}
+    \caption{Схема RL-цепи в LTspice.}
+    \label{fig:rl-circuit}
+\end{figure}
+
+В результате измерений на рисунке \ref{fig:rl-oscillogram} были получены осциллограммы:
+\begin{itemize}
+    \item напряжения на нагрузке \textit{(синяя кривая)};
+    \item напряжения на реактивном элементе \textit{(зелёная кривая)};
+    \item тока в цепи \textit{(красная кривая)}.
+\end{itemize}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ oscillograms_paths[1] }}
+    \caption{Осциллограммы для RL-цепи.}
+    \label{fig:rl-oscillogram}
+\end{figure}
+
+Для проведения расчётов тех же величин были использованы формулы из таблицы~\ref{tab:formulas-rl}.
+
+\begin{table}
+\centering
+\caption{Формулы для расчёта переходных процессов в RL-цепи.}
+\label{tab:formulas-rl}
+\begin{tblr}{
+  colspec = {*{2}{c}X[l,m]},
+  hlines,
+  vlines,
+  row{1} = {bg=gray!15}
+}
+  Параметр & Формула & Описание \\
+  $I(0+)$ & $-\dfrac{U}{R_2}$ & Начальное значение тока \\
+  $I(\infty)$ & $\dfrac{U}{R_2}$ & Установившееся значение тока \\
+  $U_L(0+)$ & $2U_m$ & Начальное значение напряжения на индуктивном элементе \\
+  $U_L(\infty)$ & $0$ & Установившееся значение напряжения на индуктивном элементе \\
+  $\tau$ & $\dfrac{L}{R_2}$ & Время затухания \\
+\end{tblr}
+\end{table}
+
+По полученным данным была заполнена таблица \ref{tab:transients-rl}, в которой представлены результаты переходных процессов для RL-цепи.
+
+\begin{table}
+\centering
+\caption{Результаты переходных процессов для RL-цепи.}
+\label{tab:transients-rl}
+\begin{tblr}{
+  colspec = {*{8}{c}},
+  hlines,
+  vlines,
+  row{1-2} = {bg=gray!15}
+}
+  $R$ & $L$ & \SetCell[r=2]{c} {Тип\\данных} & $I(0+)$ & $I(\infty)$ & $U_L(0+)$ & $U_L(\infty)$ & $\tau$ \\
+  Ом & мГн & & мА & мА & В & В & мкс \\
+  \SetCell[r=2]{c} \VAR{ transient.R_2 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & эксп & $-20$ & 20 & 6 & 0 & 6038 \\
+  & & расч & $\VAR{ (1e3 * transient_values.RL.I0) | round(2) }$ & $\VAR{ (1e3 * transient_values.RL.Iinf) | round(2) }$ & $\VAR{ transient_values.RL.U0 | round(2) }$ & $\VAR{ transient_values.RL.Uinf | round(2) }$ & $\VAR{ (1e6 * transient_values.RL.t) | int }$ \\
+\end{tblr}
+\end{table}
+
+\subsubsection{RLC-цепь в апериодическом режиме}
+
+В приложении LTspice была собрана RLC-цепь, представленная на рисунке \ref{fig:rlc-circuit}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.6\textwidth]{\VAR{ schemas_paths[2] }}
+    \caption{Схема RLC-цепи в LTspice.}
+    \label{fig:rlc-circuit}
+\end{figure}
+
+В результате измерений на рисунке \ref{fig:rlc-oscillogram} были получены осциллограммы:
+\begin{itemize}
+    \item напряжения на конденсаторе \textit{(синяя кривая)};
+    \item напряжения на индуктивном элементе \textit{(зелёная кривая)};
+    \item тока в цепи \textit{(красная кривая)}.
+\end{itemize}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ oscillograms_paths[2] }}
+    \caption{Осциллограммы для RLC-цепи.}
+    \label{fig:rlc-oscillogram}
+\end{figure}
+
+Для проведения расчётов тех же величин были использованы формулы из таблицы~\ref{tab:formulas-rlc}.
+
+\begin{table}
+\centering
+\caption{Формулы для расчёта переходных процессов в RLC-цепи.}
+\label{tab:formulas-rlc}
+\begin{tblr}{
+  colspec = {*{2}{c}X[l,m]},
+  hlines,
+  vlines,
+  row{1} = {bg=gray!15}
+}
+  Параметр & Формула & Описание \\
+  $I(0+)$ & $0$  & Начальное значение тока \\
+  $U_C(0+)$ & $-U_m$ & Начальное значение напряжения на конденсаторе \\
+  $U_L(0+)$ & $2U_m$ & Начальное значение напряжения на индуктивном элементе \\
+  $\omega_0$ & $\dfrac{1}{\sqrt{LC}}$ & Собственная частота \\
+  $\delta$ & $\dfrac{R_3}{2L}$ & Коэффициент затухания \\
+  $\tau$ & $\dfrac{1}{\delta-\sqrt{\delta^2-\omega_0^2}}$ & Время затухания \\
+\end{tblr}
+\end{table}
+
+По полученным данным была заполнена таблица \ref{tab:transients-rlc}, в которой представлены результаты переходных процессов для RLC-цепи.
+
+\begin{table}[h]
+\centering
+\caption{Результаты переходных процессов для RLC-цепи.}
+\label{tab:transients-rlc}
+\begin{tblr}{
+  colspec = {*{8}{c}},
+  hlines,
+  vlines,
+  row{1-2} = {bg=gray!15}
+}
+  $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $U_C(0+)$ & $U_L(0+)$ & $I(0+)$ & $3\tau$ \\
+  Ом & мГн & мкФ & & В & В & А & мкс \\
+  \SetCell[r=2]{c} \VAR{ transient.R_3 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & $-3$ & 6 & 0 & 69886 \\
+  & & & расч & $\VAR{ transient_values.RLC1.UC0 | round(2) }$ & $\VAR{ transient_values.RLC1.UL0 | round(2) }$ & $\VAR{ transient_values.RLC1.I0 | round(2) }$ & $\VAR{ (3 * transient_values.RLC1.t * 1e6) | int }$ \\
+\end{tblr}
+\end{table}
+
+\subsubsection{RLC-цепь в колебательном режиме}
+
+В приложении LTspice была собрана RLC-цепь, представленная на рисунке \ref{fig:rlc-osc-circuit}. 
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.6\textwidth]{\VAR{ schemas_paths[3] }}
+    \caption{Схема RLC-цепи для исследования колебательного режима в LTspice.}
+    \label{fig:rlc-osc-circuit}
+\end{figure}
+
+В результате на рисунке \ref{fig:rlc-osc-oscillogram} были получены осциллограммы:
+\begin{itemize}
+    \item напряжения на конденсаторе \textit{(синяя кривая)};
+    \item напряжения на индуктивном элементе \textit{(зелёная кривая)};
+    \item тока в цепи \textit{(красная кривая)}.
+\end{itemize}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ oscillograms_paths[3] }}
+    \caption{Осциллограммы для RLC-цепи в колебательном режиме.}
+    \label{fig:rlc-osc-oscillogram}
+\end{figure}
+
+Дополнительно экспериментально определены следующие значения:
+\[
+  T = 39.02 \text{ [мс]}, \quad Im_1 = 5.6617 \text{ [В]}, \quad Im_2 = 3.5255 \text{ [В]}
+\]
+где $T$ --- период затухающих колебаний, $Im_1$ и $Im_2$ --- значения первого и второго пиков напряжения на конденсаторе относительно нулевого уровня. При учёте установившегося значения $U_{\infty} = 3 \text{ [В]}$ амплитуды отклонений составляют $\Delta U_1 = Im_1 - U_{\infty} = 2.6617 \text{ [В]}$ и $\Delta U_2 = Im_2 - U_{\infty} = 0.5255 \text{ [В]}$, откуда экспериментальный коэффициент затухания равен:
+\[
+  \delta_{\text{эксп}} = \frac{\ln(\Delta U_1 / \Delta U_2)}{T} \approx 41.578 \text{ [1/с]}.
+\]
+
+Для проведения расчётов тех же величин были использованы формулы из таблицы~\ref{tab:formulas-rlc-2}.
+
+\begin{table}
+\centering
+\caption{Формулы для расчёта переходных процессов в RLC-цепи.}
+\label{tab:formulas-rlc-2}
+\begin{tblr}{
+  colspec = {*{2}{c}X[l,m]},
+  hlines,
+  vlines,
+  row{1} = {bg=gray!15}
+}
+  Параметр & Формула & Описание \\
+  $\delta$ & $\dfrac{R_4}{2L}$ & Коэффициент затухания \\
+  $\omega_0$ & $\dfrac{1}{\sqrt{LC}}$ & Собственная частота \\
+  $\omega_c$ & $\sqrt{\omega_0^2-\delta^2}$ & Затухающая частота \\
+\end{tblr}
+\end{table}
+
+По полученным данным была заполнена таблица \ref{tab:rlc-osc}, в которой представлены результаты исследования колебательного контура.
+
+\begin{table}[h]
+\centering
+\caption{Результаты исследования колебательного контура.}
+\label{tab:rlc-osc}
+\begin{tblr}{
+  colspec = {*{6}{c}},
+  hlines,
+  vlines,
+  row{1-2} = {bg=gray!15},
+}
+  $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $\delta$ & $\omega_c$ \\
+  Ом & мГн & мкФ & & $1/\text{с}$ & $1/\text{с}$ \\
+  \SetCell[r=2]{c} \VAR{ transient.R_4 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & $41.578$ & $161.025$ \\
+  & & & расч & \VAR{ transient_values.RLC2.delta | round(3) } & \VAR{ transient_values.RLC2.wc | round(3) } \\
+\end{tblr}
+\end{table}
+
+\subsubsection{Выводы по исследованию переходных процессов}
+
+Какие выводы можно сделать по результатам исследования переходных процессов в RC-, RL- и RLC-цепях:
+\begin{itemize}
+  \item постоянная времени \(\tau\) описывает, как быстро перераспределяется энергия в цепи и как быстро цепь достигает установившегося состояния;
+  \item конденсатор и катушка индуктивности обладают реактивностью, которая препятствует мгновенному изменению напряжения и тока в цепи;
+  \item если в RLC-цепи сопротивление достаточно велико, то колебания затухают быстро и цепь ведёт себя как апериодическая;
+  \item экспериментальные значения параметров переходных процессов хорошо согласуются с теоретическими расчётами, что подтверждает согласованность формул с измерениями в LTspice.
+\end{itemize}
+
+\subsection{Исследование резонансных режимов работы}
+
+\subsubsection{Резонанс напряжений}
+
+В приложении LTspice была собрана RLC-цепь, которая представлена на рисунке \ref{fig:rlc-res-voltage}. 
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.6\textwidth]{\VAR{ schemas_paths[4] }}
+    \caption{Схема RLC-цепи для исследования резонанса напряжений в LTspice.}
+    \label{fig:rlc-res-voltage}
+\end{figure}
+
+В результате были получены осциллограммы напряжения на нагрузке, напряжения на реактивном элементе и тока в цепи. На рисунке \ref{fig:rlc-res-oscillogram} представлены осциллограммы для RLC-цепи в режиме резонанса напряжений.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ oscillograms_paths[4] }}
+    \caption{Осциллограммы для RLC-цепи в режиме резонанса напряжений.}
+    \label{fig:rlc-res-oscillogram}
+\end{figure}
+
+По полученным данным и из формул таблицы \ref{tab:formulas-voltage-2} приложения \ref{app:formulas} была заполнена таблица \ref{tab:freq-response} в приложении \ref{app:results}, в которой представлены результаты исследования резонанса напряжений. Результаты указанной таблицы в графическом виде представлены на рисунке \ref{fig:freq-response} \textit{(угол сдвига фаз был поделен на 8 для лучшей читаемости графика)}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ freq_response_path }}
+    \caption{Частотные характеристики резонанса напряжений.}
+    \label{fig:freq-response}
+\end{figure}
+
+Стоит указать, что измерения проводились в автоматическом режиме при помощи директив, которые указаны в листинге \ref{lst:directive-resonance-voltage}.
+
+\begin{code}
+\caption{Директивы для исследования резонанса напряжений.}
+\label{lst:directive-resonance-voltage}
+\begin{minted}{text}
+.step param f list 39.88 79.75 119.63 159.51 199.38 239.26 279.14 319.01 358.89 398.77 438.64 478.52 518.4 558.27 598.15 638.03 677.9 717.78 757.66 797.53
+.meas TRAN I_rms RMS I(R1)
+.meas TRAN UR1_rms RMS (I(R1)*R)
+.meas TRAN Uk_rms RMS (I(L1)*sqrt(Rk*Rk+(2*pi*f*L)**2))
+.meas TRAN UC_rms RMS (I(C1)/(2*pi*f*C))
+.meas TRAN I_amp MAX I(R1)
+.meas TRAN tv WHEN V(N001)=0 RISE=2
+.meas TRAN ti WHEN I(R1)=0 RISE=2
+.meas TRAN phi_deg PARAM (ti - tv) * f * 360
+\end{minted}
+\end{code}
+
+\subsubsection{Резонанс токов}
+
+В приложении LTspice была собрана RLC-цепь, которая представлена на рисунке \ref{fig:rlc-res-current}. 
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.6\textwidth]{\VAR{ schemas_paths[5] }}
+    \caption{Схема RLC-цепи для исследования резонанса токов в LTspice.}
+    \label{fig:rlc-res-current}
+\end{figure}
+
+В результате были получены осциллограммы напряжения на нагрузке, напряжения на реактивном элементе и тока в цепи. На рисунке \ref{fig:rlc-res-current-oscillogram} представлены осциллограммы для RLC-цепи в режиме резонанса токов.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ oscillograms_paths[5] }}
+    \caption{Осциллограммы для RLC-цепи в режиме резонанса токов.}
+    \label{fig:rlc-res-current-oscillogram}
+\end{figure}
+
+По полученным данным и из формул таблицы \ref{tab:formulas-current-2} приложения \ref{app:formulas} была заполнена таблица \ref{tab:freq-response-2} в приложении \ref{app:results}, в которой представлены результаты исследования резонанса токов. Результаты указанной таблицы в графическом виде представлены на рисунке \ref{fig:freq-response-2} \textit{(угол сдвига фаз был поделен на 8 для лучшей читаемости графика)}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ freq_response_path_2 }}
+    \caption{Частотные характеристики резонанса токов.}
+    \label{fig:freq-response-2}
+\end{figure}
+
+Стоит указать, что измерения проводились в автоматическом режиме при помощи директив, которые указаны в листинге \ref{lst:directive-resonance-current}.
+
+\begin{code}
+\caption{Директивы для исследования резонанса токов.}
+\label{lst:directive-resonance-current}
+\begin{minted}{text}
+.step param f list 72.91 145.82 218.73 291.64 364.55 437.46 510.37 583.28 656.19 729.1 802.01 874.92 947.83 1020.74 1093.65 1166.56 1239.47 1312.38 1385.29 1458.2
+.meas TRAN I_rms RMS (-I(V1))
+.meas TRAN I1_rms RMS I(L1)
+.meas TRAN I2_rms RMS I(R1)
+.meas TRAN tv WHEN V(N001)=0 RISE=2
+.meas TRAN ti WHEN (-I(V1))=0 RISE=2
+.meas TRAN phi_deg PARAM (ti - tv) * f * 360
+\end{minted}
+\end{code}
+
+\subsubsection{Выводы по исследованию резонансных режимов работы}
+
+Какие выводы можно сделать по результатам исследования резонансных режимов работы:
+\begin{itemize}
+  \item при резонансе напряжений ток в цепи максимален, а напряжение на реактивных элементах может быть значительно больше приложенного напряжения из-за накопленной энергии в конденсаторе и катушке индуктивности;
+  \item при резонансе токов суммарный ток на реактивных элементах может быть значительно больше тока в цепи, что также связано с накопленной энергией в конденсаторе и катушке индуктивности;
+  \item расчёт и модель LTspice хорошо согласовались друг с другом, что подтверждает правильность формул и корректность моделирования в LTspice.
+\end{itemize}

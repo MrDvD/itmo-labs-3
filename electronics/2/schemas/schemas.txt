@@ -1,0 +1,6 @@
+/schemas/schema1.png
+/schemas/schema2.png
+/schemas/schema3.png
+/schemas/schema4.png
+/schemas/schema5.png
+/schemas/schema6.png
