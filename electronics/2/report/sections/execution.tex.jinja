@@ -193,7 +193,7 @@
 }
   $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $U_C(0+)$ & $U_L(0+)$ & $I(0+)$ & $3\tau$ \\
   Ом & мГн & мкФ & & В & В & А & мкс \\
-  \SetCell[r=2]{c} \VAR{ transient.R_3 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & $-3$ & 6 & 0 &  \\
+  \SetCell[r=2]{c} \VAR{ transient.R_3 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & $-3$ & 6 & 0 & 69886 \\
   & & & расч & $\VAR{ transient_values.RLC1.UC0 | round(2) }$ & $\VAR{ transient_values.RLC1.UL0 | round(2) }$ & $\VAR{ transient_values.RLC1.I0 | round(2) }$ & $\VAR{ (3 * transient_values.RLC1.t * 1e6) | int }$ \\
 \end{tblr}
 \end{table}
@@ -225,7 +225,11 @@
 
 Дополнительно экспериментально определены следующие значения:
 \[
-  T=39.02 \text{ [мс]}, \quad Im_1=5.6617 \text{ [В]}, \quad Im_2=3.5255 \text{ [В]}
+  T = 39.02 \text{ [мс]}, \quad Im_1 = 5.6617 \text{ [В]}, \quad Im_2 = 3.5255 \text{ [В]}
+\]
+где $T$ --- период затухающих колебаний, $Im_1$ и $Im_2$ --- значения первого и второго пиков напряжения на конденсаторе относительно нулевого уровня. При учёте установившегося значения $U_{\infty} = 3 \text{ [В]}$ амплитуды отклонений составляют $\Delta U_1 = Im_1 - U_{\infty} = 2.6617 \text{ [В]}$ и $\Delta U_2 = Im_2 - U_{\infty} = 0.5255 \text{ [В]}$, откуда экспериментальный коэффициент затухания равен:
+\[
+  \delta_{\text{эксп}} = \frac{\ln(\Delta U_1 / \Delta U_2)}{T} \approx 41.578 \text{ [1/с]}.
 \]
 
 Для проведения расчётов тех же величин были использованы формулы из таблицы~\ref{tab:formulas-rlc-2}.
@@ -261,14 +265,20 @@
 }
   $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $\delta$ & $\omega_c$ \\
   Ом & мГн & мкФ & & $1/\text{с}$ & $1/\text{с}$ \\
-  \SetCell[r=2]{c} \VAR{ transient.R_4 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & $12.139$ & $161.025$ \\
+  \SetCell[r=2]{c} \VAR{ transient.R_4 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & $41.578$ & $161.025$ \\
   & & & расч & \VAR{ transient_values.RLC2.delta | round(3) } & \VAR{ transient_values.RLC2.wc | round(3) } \\
 \end{tblr}
 \end{table}
 
 \subsubsection{Выводы по исследованию переходных процессов}
 
-\dots
+Какие выводы можно сделать по результатам исследования переходных процессов в RC-, RL- и RLC-цепях:
+\begin{itemize}
+  \item постоянная времени \(\tau\) описывает, как быстро перераспределяется энергия в цепи и как быстро цепь достигает установившегося состояния;
+  \item конденсатор и катушка индуктивности обладают реактивностью, которая препятствует мгновенному изменению напряжения и тока в цепи;
+  \item если в RLC-цепи сопротивление достаточно велико, то колебания затухают быстро и цепь ведёт себя как апериодическая;
+  \item экспериментальные значения параметров переходных процессов хорошо согласуются с теоретическими расчётами, что подтверждает согласованность формул с измерениями в LTspice.
+\end{itemize}
 
 \subsection{Исследование резонансных режимов работы}
 
@@ -292,7 +302,32 @@
     \label{fig:rlc-res-oscillogram}
 \end{figure}
 
-По полученным данным и из формул таблицы \ref{tab:formulas-voltage-2} приложения \ref{app:formulas} была заполнена таблица \ref{tab:freq-response} в приложении \ref{app:results}, в которой представлены результаты исследования резонанса напряжений.
+По полученным данным и из формул таблицы \ref{tab:formulas-voltage-2} приложения \ref{app:formulas} была заполнена таблица \ref{tab:freq-response} в приложении \ref{app:results}, в которой представлены результаты исследования резонанса напряжений. Результаты указанной таблицы в графическом виде представлены на рисунке \ref{fig:freq-response} \textit{(угол сдвига фаз был поделен на 8 для лучшей читаемости графика)}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ freq_response_path }}
+    \caption{Частотные характеристики резонанса напряжений.}
+    \label{fig:freq-response}
+\end{figure}
+
+Стоит указать, что измерения проводились в автоматическом режиме при помощи директив, которые указаны в листинге \ref{lst:directive-resonance-voltage}.
+
+\begin{code}
+\caption{Директивы для исследования резонанса напряжений.}
+\label{lst:directive-resonance-voltage}
+\begin{minted}{text}
+.step param f list 39.88 79.75 119.63 159.51 199.38 239.26 279.14 319.01 358.89 398.77 438.64 478.52 518.4 558.27 598.15 638.03 677.9 717.78 757.66 797.53
+.meas TRAN I_rms RMS I(R1)
+.meas TRAN UR1_rms RMS (I(R1)*R)
+.meas TRAN Uk_rms RMS (I(L1)*sqrt(Rk*Rk+(2*pi*f*L)**2))
+.meas TRAN UC_rms RMS (I(C1)/(2*pi*f*C))
+.meas TRAN I_amp MAX I(R1)
+.meas TRAN tv WHEN V(N001)=0 RISE=2
+.meas TRAN ti WHEN I(R1)=0 RISE=2
+.meas TRAN phi_deg PARAM (ti - tv) * f * 360
+\end{minted}
+\end{code}
 
 \subsubsection{Резонанс токов}
 
@@ -314,8 +349,36 @@
     \label{fig:rlc-res-current-oscillogram}
 \end{figure}
 
-По полученным данным и из формул таблицы \ref{tab:formulas-current-2} приложения \ref{app:formulas} была заполнена таблица \ref{tab:freq-response-2} в приложении \ref{app:results}, в которой представлены результаты исследования резонанса токов.
+По полученным данным и из формул таблицы \ref{tab:formulas-current-2} приложения \ref{app:formulas} была заполнена таблица \ref{tab:freq-response-2} в приложении \ref{app:results}, в которой представлены результаты исследования резонанса токов. Результаты указанной таблицы в графическом виде представлены на рисунке \ref{fig:freq-response-2} \textit{(угол сдвига фаз был поделен на 8 для лучшей читаемости графика)}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{\VAR{ freq_response_path_2 }}
+    \caption{Частотные характеристики резонанса токов.}
+    \label{fig:freq-response-2}
+\end{figure}
+
+Стоит указать, что измерения проводились в автоматическом режиме при помощи директив, которые указаны в листинге \ref{lst:directive-resonance-current}.
+
+\begin{code}
+\caption{Директивы для исследования резонанса токов.}
+\label{lst:directive-resonance-current}
+\begin{minted}{text}
+.step param f list 72.91 145.82 218.73 291.64 364.55 437.46 510.37 583.28 656.19 729.1 802.01 874.92 947.83 1020.74 1093.65 1166.56 1239.47 1312.38 1385.29 1458.2
+.meas TRAN I_rms RMS (-I(V1))
+.meas TRAN I1_rms RMS I(L1)
+.meas TRAN I2_rms RMS I(R1)
+.meas TRAN tv WHEN V(N001)=0 RISE=2
+.meas TRAN ti WHEN (-I(V1))=0 RISE=2
+.meas TRAN phi_deg PARAM (ti - tv) * f * 360
+\end{minted}
+\end{code}
 
 \subsubsection{Выводы по исследованию резонансных режимов работы}
 
-\dots
+Какие выводы можно сделать по результатам исследования резонансных режимов работы:
+\begin{itemize}
+  \item при резонансе напряжений ток в цепи максимален, а напряжение на реактивных элементах может быть значительно больше приложенного напряжения из-за накопленной энергии в конденсаторе и катушке индуктивности;
+  \item при резонансе токов суммарный ток на реактивных элементах может быть значительно больше тока в цепи, что также связано с накопленной энергией в конденсаторе и катушке индуктивности;
+  \item расчёт и модель LTspice хорошо согласовались друг с другом, что подтверждает правильность формул и корректность моделирования в LTspice.
+\end{itemize}

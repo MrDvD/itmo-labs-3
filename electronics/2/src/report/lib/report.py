@@ -5,6 +5,7 @@ import json
 import urllib.request
 import urllib.error
 import math
+import matplotlib.pyplot as plt
 
 class ReportFiller:
     @staticmethod
@@ -182,7 +183,9 @@ class ReportFiller:
         R = params.get("R_12")
         U = params.get("U")
 
-        f0 = 1.0 / (2.0 * math.pi * math.sqrt(L * C))
+        f0_ = 1 / (2 * math.pi * math.sqrt(L * C))
+        rho = math.sqrt(L / C)
+        f0 = f0_ * math.sqrt((rho ** 2 - Rk ** 2) / (rho ** 2 - R ** 2))
 
         ltspice_rows: List[Dict[str, Any]] = (
             context.get("ltspice_measurements", {}).get("current_resonance") or []
@@ -253,3 +256,64 @@ class ReportFiller:
         new_context = context.copy()
         new_context['ltspice_measurements'] = data
         return new_context
+
+    @staticmethod
+    def plot_frequency_response(
+        data: Dict[str, Any],
+        path: str,
+    ) -> None:
+        experiments: List[Dict[str, Any]] = data.get("experiments") or []
+        if not experiments:
+            return
+
+        freqs = [row["f"] for row in experiments]
+        f0 = data.get("f0")
+
+        sample_exp = experiments[0].get("exp") or {}
+        metric_keys = [
+            key for key in experiments[0].keys()
+            if key not in ("f", "exp") and key in sample_exp
+        ]
+
+        if not metric_keys:
+            return
+
+        fig, ax = plt.subplots(figsize=(8.5, 5.0))
+        prop_cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+
+        for idx, key in enumerate(metric_keys):
+            color = prop_cycle[idx % len(prop_cycle)]
+            calc_vals = [row.get(key) for row in experiments]
+            exp_vals = [(row.get("exp") or {}).get(key) for row in experiments]
+
+            ax.plot(
+                freqs,
+                calc_vals,
+                color=color,
+                marker="o",
+                markersize=4,
+                linestyle="-",
+                label=f"{key} (calc)",
+            )
+            if any(v is not None for v in exp_vals):
+                ax.plot(
+                    freqs,
+                    exp_vals,
+                    color=color,
+                    marker="s",
+                    markersize=4,
+                    linestyle="--",
+                    label=f"{key} (exp)",
+                )
+
+        if f0 is not None:
+            ax.axvline(f0, color="black", linestyle=":", linewidth=1.2, label="f0")
+
+        ax.set_xlabel("f, Hz")
+        ax.set_ylabel("Value")
+        ax.grid(True, linestyle="--", alpha=0.4)
+        ax.legend(loc="best", fontsize=8, ncol=2)
+        fig.tight_layout()
+
+        fig.savefig(path, dpi=300)
+        plt.close(fig)
