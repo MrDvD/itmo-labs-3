@@ -42,6 +42,41 @@ wait_for() {
     done
 }
 
+exec_schema() {
+    local item_x="$1"
+    local item_y="$2"
+
+    # open the "Open" dialog and select a schema file
+    xdotool key ctrl+o
+    echo "Waiting for existing files window..."
+    wait_for xdotool search --onlyvisible --name '^Open an'
+    echo "Done waiting!"
+    xdotool mousemove --window "$WID" 371 258 click 1
+    sleep 0.3
+    xdotool mousemove --window "$WID" 505 447 click --repeat 2 --delay 50 1
+    sleep 0.3
+    # # select a schema to open from the list
+    xdotool mousemove --window "$WID" "$item_x" "$item_y" click --repeat 2 --delay 50 1
+    sleep 0.3
+
+    xdotool mousemove --window "$WID" 231 66 click 1
+    wait_for xdotool search --onlyvisible --name ".asc$"
+    xdotool mousemove --window "$WID" 1245 131 click 1
+    wait_for xdotool search --onlyvisible --name ".raw]$"
+    sleep 0.5
+
+    # exit oscillogram view
+    xdotool key Ctrl+w
+    # xdotool mousemove --window "$WID" 1272 34 click 1
+    wait_for bash -c '! xdotool search --onlyvisible --name ".raw]$" >/dev/null 2>&1'
+
+    # # exit schema view
+    wait_for xdotool search --onlyvisible --name ".asc]$"
+    xdotool key Ctrl+w
+    # xdotool mousemove --window "$WID" 1272 34 click 1
+    echo -e "\033[31mDone executing schema\033[0m"
+}
+
 capture_schema() {
     local img_name="$1"
     local item_x="$2"
@@ -114,6 +149,9 @@ if [ -n "$WID" ]; then
     capture_schema "schema4.png" 513 250
     capture_schema "schema5.png" 513 269
     capture_schema "schema6.png" 513 285
+
+    exec_schema 513 301
+    exec_schema 513 317
 else
     echo "Error: Could not locate window $LTSPICE_WINDOW_NAME."
 fi

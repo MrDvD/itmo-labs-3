@@ -71,11 +71,11 @@
   \SetCell[r=5]{c} $f$ & \SetCell[c=10]{c} $U = \underline{\VAR{ resonance.U }}$ В, $R_1 = \underline{\VAR{ resonance.R_11 }}$ Ом, $R_k = \underline{\VAR{ resonance.R_k }}$ Ом & & & & & & & & & \\
   & \SetCell[c=10]{c} $L = \underline{\VAR{ resonance.L }}$ мГн, $C = \underline{\VAR{ resonance.C }}$ мкФ, $f_0 = \underline{\VAR{ voltage_resonance.f0 | round(2) }}$ Гц & & & & & & & & & \\
   & \SetCell[c=5]{c} Расчёт & & & & & \SetCell[c=5]{c} Эксперимент & & & & \\
-  & \SetCell[c=5]{c} $Q_p = \VAR{ "{:.2e}".format(voltage_resonance.Q) }$& & & & & \SetCell[c=5]{c} $Q_e =$ & & & & \\
+  & \SetCell[c=5]{c} $Q_p = \VAR{ "{:.2e}".format(voltage_resonance.Q) }$& & & & & \SetCell[c=5]{c} $Q_e = \VAR{ "{:.2e}".format(voltage_resonance.Qexp) }$ & & & & \\
   & $\varphi$ & $I$ & $U_{R1}$ & $U_k$ & $U_C$ & $\varphi$ & $I$ & $U_{R1}$ & $U_k$ & $U_C$ \\
   Гц & $^\circ$ & А & В & В & В & $^\circ$ & А & В & В & В \\
   \BLOCK{ for e in voltage_resonance.experiments }
-  $\VAR{ e.f | round(2) }$ & $\VAR{ e.phi | round(2) }$ & $\VAR{ e.I | round(2) }$ & $\VAR{ e.U_R1 | round(2) }$ & $\VAR{ e.U_k | round(2) }$ & $\VAR{ e.U_C | round(2) }$ & & & & & \\
+  $\VAR{ e.f | round(2) }$ & $\VAR{ e.phi | round(2) }$ & $\VAR{ e.I | round(2) }$ & $\VAR{ e.U_R1 | round(2) }$ & $\VAR{ e.U_k | round(2) }$ & $\VAR{ e.U_C | round(2) }$ & $\VAR{ e.exp.phi | round(2) }$ & $\VAR{ e.exp.I | round(2) }$ & $\VAR{ e.exp.U_R1 | round(2) }$ & $\VAR{ e.exp.U_k | round(2) }$ & $\VAR{ e.exp.U_C | round(2) }$ \\
   \BLOCK{ endfor }
 \end{tblr}
 
@@ -96,6 +96,6 @@
   & $\varphi$ & $I$ & $I_1$ & $I_2$ & $\varphi$ & $I$ & $I_1$ & $I_2$ \\
   & $^\circ$ & А & А & А & $^\circ$ & А & А & А \\
   \BLOCK{ for e in current_resonance.experiments }
-  $\VAR{ e.f | round(2) }$ & $\VAR{ e.phi | round(2) }$ & $\VAR{ e.I | round(2) }$ & $\VAR{ e.I1 | round(2) }$ & $\VAR{ e.I2 | round(2) }$ & & & &  \\
+  $\VAR{ e.f | round(2) }$ & $\VAR{ e.phi | round(2) }$ & $\VAR{ e.I | round(2) }$ & $\VAR{ e.I1 | round(2) }$ & $\VAR{ e.I2 | round(2) }$ & $\VAR{ e.exp.phi | round(2) }$ & $\VAR{ e.exp.I | round(2) }$ & $\VAR{ e.exp.I1 | round(2) }$ & $\VAR{ e.exp.I2 | round(2) }$ \\
   \BLOCK{ endfor }
 \end{tblr}

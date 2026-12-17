@@ -35,6 +35,10 @@ if __name__ == "__main__":
         'oscillograms_paths'
     )
 
+    context = ReportFiller.parse_measurements(
+        context,
+        ReportFiller.get_api_url(cfg, 'measurements_endpoint'),
+    )
 
     context = ReportFiller.fill_transient_values(context)
     context = ReportFiller.fill_voltage_resonance(context)

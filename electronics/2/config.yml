@@ -25,3 +25,4 @@ api:
     generate_images_endpoint: /generate_images
     schemas_endpoint: /schemas
     oscillograms_endpoint: /oscillograms
+    measurements_endpoint: /measurements

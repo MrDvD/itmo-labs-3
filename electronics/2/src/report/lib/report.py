@@ -1,5 +1,5 @@
 import tempfile
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 from pathlib import Path
 import json
 import urllib.request
@@ -15,6 +15,10 @@ class ReportFiller:
     def generate_images(url: str) -> None:
         with urllib.request.urlopen(urllib.request.Request(url)) as response:
             response.read()
+
+    @staticmethod
+    def _num(val: Any) -> Optional[float]:
+        return float(val) if isinstance(val, (int, float)) else None
     
     @staticmethod
     def get_schemas_paths(
@@ -108,24 +112,25 @@ class ReportFiller:
 
     @staticmethod
     def fill_voltage_resonance(context: Dict[str, Any]) -> Dict[str, Any]:
-        voltage_resonance = dict()
+        params = context.get("resonance", {})
 
-        params = context.get('resonance', {})
-
-        L = params.get('L') * 1e-3
-        C = params.get('C') * 1e-6
-        Rk = params.get('R_k')
-        R = params.get('R_11')
-        U = params.get('U')
-        rho = math.sqrt(L * C)
-        Q = rho / (R + Rk)
+        L = params.get("L") * 1e-3
+        C = params.get("C") * 1e-6
+        Rk = params.get("R_k")
+        R = params.get("R_11")
+        U = params.get("U")
+        rho = math.sqrt(L / C)
 
         f0 = 1 / (2 * math.pi * math.sqrt(L * C))
 
-        voltage_resonance['f0'] = f0
-        voltage_resonance['Q'] = Q
+        ltspice_rows: List[Dict[str, Any]] = (
+            context.get("ltspice_measurements", {}).get("voltage_resonance") or []
+        )
+        by_step: Dict[int, Dict[str, Any]] = {
+            row["step"]: row for row in ltspice_rows if "step" in row
+        }
 
-        experiments = list()
+        experiments = []
         for i in range(1, 21):
             f = f0 * i * 0.1
             w0 = 2 * math.pi * f
@@ -139,70 +144,112 @@ class ReportFiller:
             Uk = I * zk
             phi = math.degrees(math.atan((XL - XC) / (R + Rk)))
 
+            lt = by_step.get(i, {})
+            exp_data = {
+                "phi": ReportFiller._num(lt.get("phi_deg")),
+                "I": ReportFiller._num(lt.get("i_rms")),
+                "U_R1": ReportFiller._num(lt.get("ur1_rms")),
+                "U_k": ReportFiller._num(lt.get("uk_rms")),
+                "U_C": ReportFiller._num(lt.get("uc_rms")),
+            }
+
             experiments.append({
-                'f': f,
-                'phi': phi,
-                'I': I,
-                'U_R1': U_R1,
-                'U_C': Uc,
-                'U_k': Uk,
+                "f": f,
+                "phi": phi,
+                "I": I,
+                "U_R1": U_R1,
+                "U_C": Uc,
+                "U_k": Uk,
+                "exp": exp_data,
             })
 
-        voltage_resonance['experiments'] = experiments
-
         new_context = context.copy()
-        new_context['voltage_resonance'] = voltage_resonance
+        new_context["voltage_resonance"] = {
+            "f0": f0,
+            "Q": rho / (R + Rk),
+            'Qexp': experiments[9]['exp']['U_C'] / U,
+            "experiments": experiments,
+        }
         return new_context
 
     @staticmethod
     def fill_current_resonance(context: Dict[str, Any]) -> Dict[str, Any]:
-        current_resonance = dict()
+        params = context.get("resonance", {})
 
-        params = context.get('resonance', {})
+        L = params.get("L") * 1e-3
+        C = params.get("C") * 1e-6
+        Rk = params.get("R_k")
+        R = params.get("R_12")
+        U = params.get("U")
 
-        L = params.get('L') * 1e-3
-        C = params.get('C') * 1e-6
-        Rk = params.get('R_k')
-        R = params.get('R_12')
-        U = params.get('U')
-        rho = math.sqrt(L * C)
-        Q = rho / (R + Rk)
+        f0 = 1.0 / (2.0 * math.pi * math.sqrt(L * C))
 
-        f0 = 1 / (2 * math.pi * math.sqrt(L * C))
+        ltspice_rows: List[Dict[str, Any]] = (
+            context.get("ltspice_measurements", {}).get("current_resonance") or []
+        )
+        by_step: Dict[int, Dict[str, Any]] = {
+            row["step"]: row for row in ltspice_rows if "step" in row
+        }
 
-        current_resonance['f0'] = f0
-
-        experiments = list()
+        experiments = []
         for i in range(1, 21):
             f = f0 * i * 0.1
-            w = 2 * math.pi * f
+            w = 2.0 * math.pi * f
             XL = w * L
-            XC = 1 / (w * C)
-            bl = XL / math.hypot(Rk, XL)
-            gl = Rk / math.hypot(Rk, XL)
-            bc = XC / math.hypot(R, XC)
-            gc = R / math.hypot(R, XC)
-            yl = math.hypot(bl, gl)
-            yc = math.hypot(bc, gc)
-            b = bl - bc
+            XC = 1.0 / (w * C)
+
+            zl2 = Rk ** 2 + XL ** 2
+            zc2 = R ** 2 + XC ** 2
+
+            gl = Rk / zl2
+            bl = XL / zl2
+
+            gc = R / zc2
+            bc = XC / zc2
+
             g = gl + gc
+            b = bl - bc
+
             y = math.hypot(g, b)
             I = U * y
-            I1 = I * yl
-            I2 = I * yc
-            phi = math.degrees(math.atan(b / g))
+            I1 = U / math.sqrt(zl2)
+            I2 = U / math.sqrt(zc2)
+            phi = math.degrees(math.atan2(b, g))
+
+            lt = by_step.get(i, {})
+            exp_data = {
+                "phi": ReportFiller._num(lt.get("phi_deg")),
+                "I": ReportFiller._num(lt.get("i_rms")),
+                "I1": ReportFiller._num(lt.get("i1_rms")),
+                "I2": ReportFiller._num(lt.get("i2_rms")),
+            }
 
             experiments.append({
-                'f': f,
-                'phi': phi,
-                'I': I,
-                'I1': I1,
-                'I2': I2,
-                'phi': phi,
+                "f": f,
+                "phi": phi,
+                "I": I,
+                "I1": I1,
+                "I2": I2,
+                "exp": exp_data,
             })
 
-        current_resonance['experiments'] = experiments
+        current_resonance = {
+            "f0": f0,
+            "experiments": experiments,
+        }
 
         new_context = context.copy()
-        new_context['current_resonance'] = current_resonance
+        new_context["current_resonance"] = current_resonance
+        return new_context
+
+    @staticmethod
+    def parse_measurements(
+        context: Dict[str, Any],
+        url: str,
+    ) -> Dict[str, Any]:
+        with urllib.request.urlopen(url) as response:
+            data = json.loads(response.read().decode())
+        
+        new_context = context.copy()
+        new_context['ltspice_measurements'] = data
         return new_context
