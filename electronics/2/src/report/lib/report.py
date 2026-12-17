@@ -56,6 +56,57 @@ class ReportFiller:
         return new_context
 
     @staticmethod
+    def fill_transient_values(context: Dict[str, Any]) -> Dict[str, Any]:
+        transient_values = dict()
+
+        R1 = context.get('transient', {}).get('R_1')
+        R2 = context.get('transient', {}).get('R_2')
+        R3 = context.get('transient', {}).get('R_3')
+        R4 = context.get('transient', {}).get('R_4')
+        Um = context.get('transient', {}).get('U_m')
+        C = context.get('transient', {}).get('C') * 1e-6
+        L = context.get('transient', {}).get('L')
+
+        transient_values['RC'] = {
+            'I0': 2*Um/R1,
+            'Iinf': 0,
+            'U0': -Um,
+            'Uinf': Um,
+            't': R1*C,
+        }
+
+        transient_values['RL'] = {
+            'I0': -Um/R2,
+            'Iinf': Um/R2,
+            'U0': 2*Um,
+            'Uinf': 0,
+            't': L/R2,
+        }
+
+        delta = R3/(2*L)
+        w0 = 1/math.sqrt(L*C)
+        transient_values['RLC1'] = {
+            'I0': 0,
+            'Iinf': 0,
+            'UC0': -Um,
+            'UCinf': Um,
+            'UL0': 2*Um,
+            'ULinf': 0,
+            't': 1/(delta - math.sqrt(delta**2 - w0**2)),
+        }
+
+        delta = R4/(2*L)
+        w0 = 1/math.sqrt(L*C)
+        transient_values['RLC2'] = {
+            'delta': delta,
+            'wc': math.sqrt(w0**2 - delta**2),
+        }
+        
+        new_context = context.copy()
+        new_context['transient_values'] = transient_values
+        return new_context
+
+    @staticmethod
     def fill_voltage_resonance(context: Dict[str, Any]) -> Dict[str, Any]:
         voltage_resonance = dict()
 

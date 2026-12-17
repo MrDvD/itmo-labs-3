@@ -36,8 +36,8 @@
 }
   $R$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $I(0+)$ & $I(\infty)$ & $U_C(0+)$ & $U_C(\infty)$ & $\tau$ \\
   Ом & мкФ & & мА & мА & В & В & мкс \\
-  \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & 40 & 0 & $-3$ & 3 & 5989 \\
-  & & расч & & & & & \\
+  \SetCell[r=2]{c} \VAR{ transient.R_1 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & 40 & 0 & $-3$ & 3 & 5989 \\
+  & & расч & \VAR{ transient_values.RC.I0 | round(2) } & \VAR{ transient_values.RC.Iinf | round(2) } & \VAR{ transient_values.RC.U0 | round(2) } & \VAR{ transient_values.RC.Uinf | round(2) } & \VAR{ (1e6 * transient_values.RC.t) | int } \\
 \end{tblr}
 \end{table}
 
@@ -75,8 +75,8 @@
 }
   $R$ & $L$ & \SetCell[r=2]{c} {Тип\\данных} & $I(0+)$ & $I(\infty)$ & $U_L(0+)$ & $U_L(\infty)$ & $\tau$ \\
   Ом & мГн & & мА & мА & В & В & мкс \\
-  \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & $-20$ & 20 & 6 & 0 & 6038 \\
-  & & расч & & & & & \\
+  \SetCell[r=2]{c} \VAR{ transient.R_2 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & эксп & $-20$ & 20 & 6 & 0 & 6038 \\
+  & & расч & \VAR{ transient_values.RL.I0 | round(2) } & \VAR{ transient_values.RL.Iinf | round(2) } & \VAR{ transient_values.RL.U0 | round(2) } & \VAR{ transient_values.RL.Uinf | round(2) } & \VAR{ (1e6 * transient_values.RL.t) | int } \\
 \end{tblr}
 \end{table}
 
@@ -114,8 +114,8 @@
 }
   $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $U_C(0+)$ & $U_L(0+)$ & $I(0+)$ & $3\tau$ \\
   Ом & мГн & мкФ & мА & мА & В & А & мкс \\
-  \SetCell[r=2]{c} & \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & $-3$ & 6 & 0 &  \\
-  & & & расч & & & & \\
+  \SetCell[r=2]{c} \VAR{ transient.R_3 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & $-3$ & 6 & 0 &  \\
+  & & & расч & \VAR{ transient_values.RLC1.UC0 | round(2) } & \VAR{ transient_values.RLC1.UL0 | round(2) } & \VAR{ transient_values.RLC1.I0 | round(2) } & \VAR{ (3 * transient_values.RLC1.t * 1e6) | int } \\
 \end{tblr}
 \end{table}
 
@@ -158,8 +158,8 @@
 }
   $R$ & $L$ & $C$ & \SetCell[r=2]{c} {Тип\\данных} & $\delta$ & $\omega_c$ \\
   Ом & мГн & мкФ & & $1/\text{с}$ & $1/\text{с}$ \\
-  \SetCell[r=2]{c} & \SetCell[r=2]{c} & \SetCell[r=2]{c} & эксп & $12.139$ & $161.025$ \\
-  & & & расч & & \\
+  \SetCell[r=2]{c} \VAR{ transient.R_4 } & \SetCell[r=2]{c} \VAR{ transient.L * 1000 } & \SetCell[r=2]{c} \VAR{ transient.C } & эксп & $12.139$ & $161.025$ \\
+  & & & расч & \VAR{ transient_values.RLC2.delta | round(3) } & \VAR{ transient_values.RLC2.wc | round(3) } \\
 \end{tblr}
 \end{table}
 
