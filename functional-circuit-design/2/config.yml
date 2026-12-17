@@ -1,0 +1,6 @@
+report:
+    dir: report
+    name: main
+experiment:
+    frequency: 100000000
+    t_calc: 14100
