@@ -1,12 +1,30 @@
 FROM ghcr.io/mrdvd/xetex-base:labs
 
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Pre-seed tzdata so it doesn't prompt during build
+RUN echo "tzdata tzdata/Areas select Etc" | debconf-set-selections \
+    && echo "tzdata tzdata/Zones/Etc select UTC" | debconf-set-selections
+
+# Python + git (for cloning gpss.py) + basic tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
+    git \
+    ca-certificates \
+    curl \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# install python dependencies
+# Install gpss.py (Python implementation of IBM's GPSS)
+RUN git clone --depth 1 https://github.com/martendo/gpss.py.git /opt/gpss.py
+
+# Wrapper so `gpss file.gps` works from anywhere and respects cwd
+RUN printf '#!/bin/sh\nexport PYTHONPATH=/opt/gpss.py${PYTHONPATH:+:$PYTHONPATH}\nexec python3 -m gpss "$@"\n' \
+    > /usr/local/bin/gpss \
+    && chmod +x /usr/local/bin/gpss
+
+# install python dependencies (your existing requirements.txt)
 COPY requirements.txt /tmp/requirements.txt
 RUN pip3 install --no-cache-dir -r /tmp/requirements.txt
 
@@ -17,3 +35,5 @@ ENV PLATFORM=linux_amd64
 RUN curl -sL https://github.com/mikefarah/yq/releases/download/${VERSION}/yq_${PLATFORM}.tar.gz | \
     tar -xzf - -C /usr/local/bin ./yq_${PLATFORM} && \
     mv /usr/local/bin/yq_${PLATFORM} /usr/local/bin/yq
+
+WORKDIR /data

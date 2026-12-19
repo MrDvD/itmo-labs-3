@@ -1,0 +1,49 @@
+\subsection{Результаты проверочного прогона модели}
+
+После редактирования и трансляции модели выполнен контрольный прогон при тех же нагрузочных параметрах и законах распределения, что и в учебно-исследовательской работе 2. Результаты контрольного прогона и отклонения приведены в таблице \ref{tab:control-run}.
+
+\begin{tblr}[
+  long,
+  caption = {Результаты контрольного прогона модели СМО.},
+  label = {tab:control-run},
+]
+{
+    colspec = {Q[c,m] Q[c,m] Q[c,m] Q[c,m] Q[c,m]},
+    hlines,
+    vlines,
+    row{1} = {font=\bfseries, c, bg=gray!20},
+}
+  Параметр & Прибор & GPSS & WinMark & Diff, \% \\%
+\BLOCK{ set metric_labels = {
+    'A':       'Нагрузка, $A$',
+    'rho':     'Загрузка, $\\rho$',
+    'l':       'Длина очереди, $l$',
+    'm':       'Число заявок, $m$',
+    'w':       'Время ожидания, $w$',
+    'u':       'Время пребывания, $u$',
+    'pi':      'Вероятность потери, $\\pi$',
+    'lambdap': 'Производительность, $\\lambda\'$',
+} }%
+\BLOCK{ set device_labels = ['$\Pi_1$', '$\Pi_2$', '$\Pi_3$', '$\Sigma$'] }%
+\BLOCK{ for metric in ['A', 'rho', 'l', 'm', 'w', 'u', 'pi', 'lambdap'] }%
+\BLOCK{ set gpss_vals = control_run_table.gpss[metric] }%
+\BLOCK{ set winmark_vals = control_run_table.winmark[metric] }%
+\BLOCK{ for i in range(4) }%
+\BLOCK{ if winmark_vals[i] != 0 }%
+\BLOCK{ set dev = (gpss_vals[i] - winmark_vals[i]) / winmark_vals[i] * 100 }%
+\BLOCK{ else }%
+\BLOCK{ set dev = None }%
+\BLOCK{ endif }%
+  \BLOCK{ if i == 0 }\SetCell[r=4]{m} \VAR{ metric_labels[metric] }\BLOCK{ endif } &%
+  \VAR{ device_labels[i] } &%
+  $\VAR{ '%.4f' % gpss_vals[i] }$ &%
+  $\VAR{ '%.4f' % winmark_vals[i] }$ &%
+  \BLOCK{ if dev is not none }$\VAR{ '%+.2f' % dev }$\BLOCK{ else }—\BLOCK{ endif } \\
+\BLOCK{ endfor }
+\BLOCK{ endfor }
+\end{tblr}
+
+Как видно из таблицы \ref{tab:control-run}, результаты контрольного прогона модели СМО, выполненного в среде GPSS, отличаются от результатов в среде WinMark. Это можно объяснить следующими причинами:
+\begin{itemize}
+    \item \dots
+\end{itemize}

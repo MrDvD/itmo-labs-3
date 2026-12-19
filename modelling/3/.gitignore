@@ -11,5 +11,7 @@
 temp/
 __pycache__/
 pics/
-
-GpssStudioStudent_1.7.34.0.msi
+_minted/
+.venv/
+.vscode/
+build/

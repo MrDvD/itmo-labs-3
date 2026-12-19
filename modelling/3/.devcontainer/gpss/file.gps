@@ -1,0 +1,62 @@
+;                           СИСТЕМА 2 (3 прибора, ЕН = 0/1/0, H_1.5)
+t_a       EQU     1.6667      ; средний интервал при lambda = 0.6 (1/0.6)
+t_b       EQU     10          ; средняя длительность обслуживания (с)
+E_buf2    EQU     1           ; емкость накопителя перед 2-м прибором
+
+RN_a      EQU     20          ; генератор входного потока
+RN_b1     EQU     553         ; генератор прибора 1
+RN_b2     EQU     554         ; генератор прибора 2
+RN_H      EQU     91          ; генератор гиперэкспоненциального распределения (прибор 3)
+
+; Параметры H_1.5 (среднее = 10, CV = 1.5, балансированные средние)
+qq        EQU     0.1899      ; вероятность выбора 1-й ветви
+tt_1      EQU     26.33       ; мат. ожидание 1-й ветви
+tt_2      EQU     6.17        ; мат. ожидание 2-й ветви
+
+; Таблица времени пребывания в системе (для обслуженных заявок)
+T_SYS     TABLE   M1,0,5,40
+
+          INITIAL X$LOSS,0
+          INITIAL X$TOTAL,0
+          INITIAL X$SERVED,0
+
+          GENERATE (Exponential(RN_a,0,t_a))
+          SAVEVALUE TOTAL+,1
+          MARK
+          TRANSFER .75,S1_TRY,NEXT1
+NEXT1     TRANSFER .60,S2_TRY,S3_TRY          ; 0.25*0.60 = 0.15 -> S2; 0.25*0.40 = 0.10 -> S3
+
+S1_TRY    GATE NU SRV1,DROP                 ; ЕН = 0 (без очереди)
+          SEIZE   SRV1
+          ADVANCE (Exponential(RN_b1,0,t_b))
+          RELEASE SRV1
+          SAVEVALUE SERVED+,1
+          TABULATE T_SYS
+          TERMINATE 1
+
+S2_TRY    TEST L  Q$BUF2,E_buf2,DROP        ; ЕН = 1 (макс. 1 заявка в очереди)
+          QUEUE   BUF2
+          SEIZE   SRV2
+          DEPART  BUF2
+          ADVANCE (Exponential(RN_b2,0,t_b))
+          RELEASE SRV2
+          SAVEVALUE SERVED+,1
+          TABULATE T_SYS
+          TERMINATE 1
+
+S3_TRY    GATE NU SRV3,DROP                 ; ЕН = 0, H_1.5 на 3-м приборе
+          SEIZE   SRV3
+          ADVANCE (hyper1(RN_H,qq,tt_1,tt_2))
+          RELEASE SRV3
+          SAVEVALUE SERVED+,1
+          TABULATE T_SYS
+          TERMINATE 1
+
+DROP      SAVEVALUE LOSS+,1
+          TERMINATE 1
+
+; Процедура гиперэкспоненциального распределения
+PROCEDURE hyper1(RN_H, qq, tt_1, tt_2) BEGIN
+    if (uniform(1,0,1) < qq) then return exponential(RN_H,0,tt_1);
+    else return exponential(RN_H,0,tt_2);
+END;

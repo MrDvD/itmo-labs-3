@@ -5,6 +5,8 @@
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage{tabularray}
+\usepackage{rotating}
+\usepackage{xcolor}
 \usepackage[a4paper,
             left=3cm,
             right=3cm,
@@ -33,3 +35,33 @@
 \addbibresource{refs.bib}
 
 \newcommand{\abs}[1]{\left|#1\right|}
+
+\usepackage{tikz}  
+  \usetikzlibrary{calc, positioning, arrows.meta, shapes.misc, shapes.geometric, fit, backgrounds}
+\usepackage{adjustbox}
+
+\tikzset{
+    dot/.style = {
+    fill, 
+    circle, 
+    inner sep=0pt, 
+    minimum size=3pt
+  },
+}
+
+\usepackage{caption} % required for caption param
+\usepackage{minted}
+% Настройки для cyrillic листингов кода
+\setminted{
+    frame=single,
+    fontsize=\small,
+    linenos=true,
+    numbersep=5pt,
+    tabsize=4,
+    breaklines=true
+}
+\newenvironment{code}{\captionsetup{type=listing}}{}
+\renewcommand{\listingscaption}{Листинг}
+
+\DeclareTblrTemplate{conthead-text}{default}{(Продолжение)}
+\DeclareTblrTemplate{contfoot-text}{default}{См. далее}

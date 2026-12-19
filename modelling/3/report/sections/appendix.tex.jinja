@@ -1,0 +1,75 @@
+\section{Результаты имитационных экспериментов}
+
+В данном приложении представлены результаты всех проведённых имитационных экспериментов, которые были запланированы в разделе \ref{sec:original-model}.
+
+Для каждого эксперимента приведены таблицы с результатами, которые используют следующие обозначения:
+\begin{itemize}
+    \item $N$ --- количество заявок, прошедших через систему;
+    \item $N_{\text{пот}}$ --- количество потерянных заявок;
+    \item $\pi$ --- вероятность потери заявки;
+    \item $\Pi, \%$ --- на сколько процентов текущее значение вероятности потери отличается от предыдущего значения;
+    \item $l$ --- длина очереди;
+    \item $\rho$ --- коэффициент загрузки системы;
+    \item $w$ --- среднее время ожидания (пребывания) заявки в системе;
+    \item $O, \%$ --- на сколько процентов текущее значение времени ожидания отличается от предыдущего значения;
+    \item $\sigma$ --- среднеквадратическое отклонение времени ожидания;
+    \item $\Delta$ --- доверительный интервал для среднего времени ожидания;
+    \item $D, \%$ --- отношение доверительного интервала к среднему времени ожидания в процентах.
+\end{itemize}
+
+\BLOCK{ for table in experiment_tables }%
+\begin{sidewaystable}
+\centering
+\caption{Результаты имитационного эксперимента №\VAR{ table.id } ($K=\VAR{ table.params.K }$, $E=\VAR{ table.params.E }$, $a=\VAR{ table.params.a }$, \VAR{ table.params.input }, $b=\VAR{ table.params.b }$, \VAR{ table.params.service }).}
+\label{tab:experiment-\VAR{ table.id }}
+\begin{tblr}{
+  colspec = {
+    Q[c,m]
+    Q[c,m]
+    Q[c,m]
+    Q[c,m]
+    Q[c,m]
+    Q[c,m]
+    Q[c,m]
+    Q[c,m]
+    Q[c,m]
+    Q[c,m]
+    Q[c,m]
+  },
+  hlines,
+  vlines,
+  row{1} = {font=\bfseries, c, bg=gray!20},
+  rowsep = 4pt,
+}
+  $N$ & $N_{\text{пот}}$ & $\pi$ & $\Pi, \%$ & $l$ & $\rho$ & $w$ & $O, \%$ & $\sigma$ & $\Delta$ & $D, \%$ \\
+\BLOCK{ for group in table.groups }%
+  \BLOCK{ for row in group.rows }%
+    \BLOCK{ if loop.first }%
+      \SetCell[r=\VAR{ group.rows|length }]{m} $\VAR{ group.N }$ &%
+    \BLOCK{ else }%
+      &%
+    \BLOCK{ endif }%
+    $\VAR{ row.N_loss }$ &%
+    $\VAR{ '%.4f' % row.pi }$ &%
+    \BLOCK{ if row.Pi is none }---%
+    \BLOCK{ else }$\VAR{ '%.2f' % row.Pi }$%
+    \BLOCK{ endif } &%
+    $\VAR{ '%.4f' % row.l }$ &%
+    $\VAR{ '%.4f' % row.rho }$ &%
+    $\VAR{ '%.4f' % row.w }$ &%
+    \BLOCK{ if row.O is none }---%
+    \BLOCK{ else }$\VAR{ '%.2f' % row.O }$%
+    \BLOCK{ endif } &%
+    \BLOCK{ if loop.first }%
+      \SetCell[r=\VAR{ group.rows|length }]{m} $\VAR{ '%.4f' % group.sigma }$ &%
+      \SetCell[r=\VAR{ group.rows|length }]{m} $\VAR{ '%.4f' % group.delta }$ &%
+      \SetCell[r=\VAR{ group.rows|length }]{m} \BLOCK{ if group.D is none }---\BLOCK{ else }$\VAR{ '%.2f' % group.D }$\BLOCK{ endif } \\
+    \BLOCK{ else }%
+      & & \\
+    \BLOCK{ endif }%
+  \BLOCK{ endfor }%
+\BLOCK{ endfor }%
+\end{tblr}
+\end{sidewaystable}
+
+\BLOCK{ endfor }%
