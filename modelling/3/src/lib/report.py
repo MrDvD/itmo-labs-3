@@ -1,7 +1,9 @@
 import math
+from pathlib import Path
 import statistics
-from typing import Dict, Any
+from typing import Dict, Any, List
 from lib.own_gpss import get_gpss_control_results, run_experiments
+import matplotlib.pyplot as plt
 
 class ReportFiller:
     @staticmethod
@@ -111,3 +113,268 @@ class ReportFiller:
         new_context = context.copy()
         new_context["experiment_tables"] = tables
         return new_context
+
+    @staticmethod
+    def _group_stats_from_tables(
+        experiment_tables: List[Dict[str, Any]],
+        variant_ids: List[int],
+    ) -> Dict[int, List[Dict[str, Any]]]:
+        """Compute per-N aggregated metrics and CIs directly from context['experiment_tables']."""
+        tables_by_id = {int(t["id"]): t for t in experiment_tables}
+        out: Dict[int, List[Dict[str, Any]]] = {}
+
+        for vid in variant_ids:
+            table = tables_by_id.get(vid)
+            if not table:
+                out[vid] = []
+                continue
+
+            params = table["params"]
+            series = []
+
+            for group in table.get("groups", []):
+                n_val = int(group["N"])
+                rows = group.get("rows", [])
+
+                pi_vals = [float(r["pi"]) for r in rows]
+                w_vals = [float(r["w"]) for r in rows]
+                rho_vals = [float(r["rho"]) for r in rows]
+                l_vals = [float(r["l"]) for r in rows]
+                # O is % change of w; if present in raw runs or needed as response time, fallback to w
+                u_vals = [float(r.get("u", r["w"])) for r in rows]
+
+                n_rep = len(rows)
+                pi_mean = statistics.mean(pi_vals) if pi_vals else 0.0
+                w_mean = statistics.mean(w_vals) if w_vals else 0.0
+                rho_mean = statistics.mean(rho_vals) if rho_vals else 0.0
+                l_mean = statistics.mean(l_vals) if l_vals else 0.0
+                u_mean = statistics.mean(u_vals) if u_vals else 0.0
+
+                w_std = float(group.get("sigma", statistics.stdev(w_vals) if n_rep > 1 else 0.0))
+                w_delta = float(
+                    group.get("delta", 1.96 * w_std / math.sqrt(n_rep) if n_rep > 1 else 0.0)
+                )
+                pi_std = statistics.stdev(pi_vals) if n_rep > 1 else 0.0
+                pi_delta = 1.96 * pi_std / math.sqrt(n_rep) if n_rep > 1 else 0.0
+
+                series.append({
+                    "id": vid,
+                    "N": n_val,
+                    "params": params,
+                    "rho": rho_mean,
+                    "pi": pi_mean,
+                    "pi_delta": pi_delta,
+                    "w": w_mean,
+                    "w_delta": w_delta,
+                    "u": u_mean,
+                    "l": l_mean,
+                })
+
+            out[vid] = series
+
+        return out
+
+    @staticmethod
+    def _style_axes(ax, title: str, xlabel: str, ylabel: str) -> None:
+        ax.set_title(title, fontsize=10, fontweight="bold")
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel(ylabel)
+        ax.grid(True, linestyle="--", alpha=0.4)
+        ax.legend(fontsize=8, loc="best")
+
+    @staticmethod
+    def plot_experiment_groups(
+        context: Dict[str, Any],
+        pics_dir: str,
+    ) -> Dict[str, str]:
+        out_dir = Path(pics_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        experiment_tables = context.get("experiment_tables", [])
+        if not experiment_tables:
+            raise ValueError("context['experiment_tables'] is empty or missing")
+
+        groups_spec = [
+            {
+                "key": "group_1_transient_rho",
+                "filename": "group_1_rho_transient.pdf",
+                "title": "Группа 1 (варианты 1–5): загрузка $\\rho$, очередь $l$ и потери $\\pi$",
+                "ids": [1, 2, 3, 4, 5],
+                "mode": "group1",
+            },
+            {
+                "key": "group_2_input_flow",
+                "filename": "group_2_input_flow.pdf",
+                "title": "Группа 2 (варианты 6–11): влияние закона входящего потока (P, T, A)",
+                "ids": [6, 7, 8, 9, 10, 11],
+                "mode": "by_rho_law",
+                "law_field": "input",
+            },
+            {
+                "key": "group_3_service_law",
+                "filename": "group_3_service_law.pdf",
+                "title": "Группа 3 (варианты 12–17): влияние закона обслуживания (E, Er, H)",
+                "ids": [12, 13, 14, 15, 16, 17],
+                "mode": "by_rho_law",
+                "law_field": "service",
+            },
+            {
+                "key": "group_4_buffer_capacity",
+                "filename": "group_4_buffer_capacity.pdf",
+                "title": "Группа 4 (варианты 18–21): влияние ёмкости накопителя $E$",
+                "ids": [18, 19, 20, 21],
+                "mode": "buffer",
+            },
+            {
+                "key": "group_5_servers_count",
+                "filename": "group_5_servers_count.pdf",
+                "title": "Группа 5 (варианты 22–27): влияние числа приборов $K$",
+                "ids": [22, 23, 24, 25, 26, 27],
+                "mode": "servers",
+            },
+        ]
+
+        all_ids = [vid for g in groups_spec for vid in g["ids"]]
+        stats_by_vid = ReportFiller._group_stats_from_tables(experiment_tables, all_ids)
+        saved_paths: Dict[str, str] = {}
+
+        plt.rcParams.update({"font.size": 9})
+
+        for spec in groups_spec:
+            mode = spec["mode"]
+
+            if mode == "group1":
+                fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+                ax_rho, ax_l, ax_w = axes
+
+                xs, ys_rho, ys_l, ys_w, yerr_w, labels = [], [], [], [], [], []
+                largest_n = 0
+                for vid in spec["ids"]:
+                    series = stats_by_vid.get(vid, [])
+                    if not series:
+                        continue
+                    pt = series[-1]
+                    largest_n = max(largest_n, pt["N"])
+                    xs.append(vid)
+                    labels.append(f"v{vid}\n(a={pt['params']['a']}, b={pt['params']['b']})")
+                    ys_rho.append(pt["rho"])
+                    ys_l.append(pt["l"])
+                    ys_w.append(pt["w"])
+                    yerr_w.append(pt["w_delta"])
+
+                ax_rho.plot(xs, ys_rho, marker="o", label=f"N={largest_n}")
+                ReportFiller._style_axes(ax_rho, "Фактическая загрузка $\\rho$", "Вариант", "$\\rho$")
+                ax_rho.set_xticks(xs)
+                ax_rho.set_xticklabels(labels, fontsize=8)
+
+                ax_l.plot(xs, ys_l, marker="s", label=f"N={largest_n}")
+                ReportFiller._style_axes(ax_l, "Средняя длина очереди $l$", "Вариант", "$l$")
+                ax_l.set_xticks(xs)
+                ax_l.set_xticklabels(labels, fontsize=8)
+
+                ax_w.errorbar(xs, ys_w, yerr=yerr_w, marker="^", capsize=3, label=f"N={largest_n}")
+                ReportFiller._style_axes(ax_w, "Время ожидания $w$ (±95% ДИ)", "Вариант", "$w$")
+                ax_w.set_xticks(xs)
+                ax_w.set_xticklabels(labels, fontsize=8)
+
+            elif mode == "by_rho_law":
+                law_field = spec["law_field"]
+                fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+                ax_w, ax_l, ax_pi = axes
+
+                by_law: Dict[str, List[Dict[str, Any]]] = {}
+                for vid in spec["ids"]:
+                    series = stats_by_vid.get(vid, [])
+                    if not series:
+                        continue
+                    pt = series[-1]
+                    law = pt["params"][law_field]
+                    by_law.setdefault(law, []).append(pt)
+
+                for law, pts in sorted(by_law.items()):
+                    pts = sorted(pts, key=lambda d: d["rho"])
+                    rhos = [d["rho"] for d in pts]
+                    ax_w.errorbar(rhos, [d["w"] for d in pts], yerr=[d["w_delta"] for d in pts], marker="o", capsize=3, label=law)
+                    ax_l.plot(rhos, [d["l"] for d in pts], marker="s", label=law)
+                    ax_pi.errorbar(rhos, [d["pi"] for d in pts], yerr=[d["pi_delta"] for d in pts], marker="^", capsize=3, label=law)
+
+                ReportFiller._style_axes(ax_w, "Среднее время ожидания $w$ (±95% ДИ)", "$\\rho$", "$w$")
+                ReportFiller._style_axes(ax_l, "Средняя длина очереди $l$", "$\\rho$", "$l$")
+                ReportFiller._style_axes(ax_pi, "Вероятность потерь $\\pi$ (±95% ДИ)", "$\\rho$", "$\\pi$")
+
+            elif mode == "buffer":
+                fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+                ax_w, ax_l, ax_pi = axes
+
+                by_cap: Dict[int, List[Dict[str, Any]]] = {}
+                for vid in spec["ids"]:
+                    series = stats_by_vid.get(vid, [])
+                    if not series:
+                        continue
+                    pt = series[-1]
+                    cap = int(pt["params"]["E"])
+                    by_cap.setdefault(cap, []).append(pt)
+
+                for cap, pts in sorted(by_cap.items()):
+                    pts = sorted(pts, key=lambda d: d["rho"])
+                    rhos = [d["rho"] for d in pts]
+                    ax_w.errorbar(rhos, [d["w"] for d in pts], yerr=[d["w_delta"] for d in pts], marker="o", capsize=3, label=f"E={cap}")
+                    ax_l.plot(rhos, [d["l"] for d in pts], marker="s", label=f"E={cap}")
+                    ax_pi.errorbar(rhos, [d["pi"] for d in pts], yerr=[d["pi_delta"] for d in pts], marker="^", capsize=3, label=f"E={cap}")
+
+                ReportFiller._style_axes(ax_w, "Время ожидания $w$ по ёмкости $E$", "$\\rho$", "$w$")
+                ReportFiller._style_axes(ax_l, "Длина очереди $l$ по ёмкости $E$", "$\\rho$", "$l$")
+                ReportFiller._style_axes(ax_pi, "Вероятность потерь $\\pi$ по ёмкости $E$", "$\\rho$", "$\\pi$")
+
+            elif mode == "servers":
+                fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+                ax_w, ax_l = axes
+
+                by_k: Dict[int, List[Dict[str, Any]]] = {}
+                for vid in spec["ids"]:
+                    series = stats_by_vid.get(vid, [])
+                    if not series:
+                        continue
+                    pt = series[-1]
+                    k_val = int(pt["params"]["K"])
+                    by_k.setdefault(k_val, []).append(pt)
+
+                for k_val, pts in sorted(by_k.items()):
+                    pts = sorted(pts, key=lambda d: d["rho"])
+                    rhos = [d["rho"] for d in pts]
+                    ax_w.errorbar(rhos, [d["w"] for d in pts], yerr=[d["w_delta"] for d in pts], marker="o", capsize=3, label=f"K={k_val}")
+                    ax_l.plot(rhos, [d["l"] for d in pts], marker="s", label=f"K={k_val}")
+
+                ReportFiller._style_axes(ax_w, "Время ожидания $w$ по числу приборов $K$", "$\\rho$", "$w$")
+                ReportFiller._style_axes(ax_l, "Длина очереди $l$ по числу приборов $K$", "$\\rho$", "$l$")
+
+            fig.suptitle(spec["title"], fontsize=11, fontweight="bold")
+            fig.tight_layout(rect=[0, 0, 1, 0.94])
+
+            pdf_path = out_dir / spec["filename"]
+            fig.savefig(pdf_path, format="pdf")
+            plt.close(fig)
+            saved_paths[spec["key"]] = str(pdf_path)
+
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+        for spec in groups_spec[1:]:
+            for vid in spec["ids"]:
+                series = stats_by_vid.get(vid, [])
+                if not series:
+                    continue
+                ns = [d["N"] for d in series]
+                axes[0].plot(ns, [d["w"] for d in series], marker="o", alpha=0.65, label=f"v{vid}")
+                axes[1].plot(ns, [d["pi"] for d in series], marker="s", alpha=0.65, label=f"v{vid}")
+        ReportFiller._style_axes(axes[0], "Сходимость $w$ по $N$", "$N$", "$w$")
+        ReportFiller._style_axes(axes[1], "Сходимость $\\pi$ по $N$", "$N$", "$\\pi$")
+        if axes[0].legend_:
+            axes[0].legend_.remove()
+        if axes[1].legend_:
+            axes[1].legend_.remove()
+        fig.tight_layout()
+        conv_path = out_dir / "convergence_by_N.pdf"
+        fig.savefig(conv_path, format="pdf")
+        plt.close(fig)
+        saved_paths["convergence_by_N"] = str(conv_path)
+
+        return saved_paths

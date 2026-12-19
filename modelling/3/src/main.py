@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 
 import lib.config as config
 from lib.artifacts import ArtifactsFiller
@@ -31,6 +32,9 @@ def generate_context() -> Dict[str, Any]:
 if __name__ == "__main__":
     cfg = config.load('config.yml')
 
+    pics_dir = Path(cfg['report']['dir']) / 'pics'
+    os.makedirs(pics_dir, exist_ok=True)
+
     context = None
     if cfg['cache_context']:
         if not os.path.exists('temp'):
@@ -43,6 +47,11 @@ if __name__ == "__main__":
         context = generate_context()
         with open('temp/context_cache.json', 'w') as f:
             json.dump(context, f, indent=2, ensure_ascii=False)
+
+    ReportFiller.plot_experiment_groups(
+        context,
+        pics_dir
+    )
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()
