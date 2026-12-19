@@ -198,43 +198,50 @@ class ReportFiller:
             {
                 "key": "group_1_transient_rho",
                 "filename": "group_1_rho_transient.pdf",
-                "title": "Группа 1 (варианты 1–5): загрузка $\\rho$, очередь $l$ и потери $\\pi$",
                 "ids": [1, 2, 3, 4, 5],
                 "mode": "group1",
             },
             {
                 "key": "group_2_input_flow",
                 "filename": "group_2_input_flow.pdf",
-                "title": "Группа 2 (варианты 6–11): влияние закона входящего потока (P, T, A)",
                 "ids": [6, 7, 8, 9, 10, 11],
+                "ref_ids": [3, 4, 5],  # поток P (K=3, E=1, a=4.0) при сопоставимой загрузке
+                "ref_label": "P (вар. 3–5)",
                 "mode": "by_rho_law",
                 "law_field": "input",
             },
             {
                 "key": "group_3_service_law",
                 "filename": "group_3_service_law.pdf",
-                "title": "Группа 3 (варианты 12–17): влияние закона обслуживания (E, Er, H)",
                 "ids": [12, 13, 14, 15, 16, 17],
+                "ref_ids": [3, 28, 29],  # закон обслуживания E при сопоставимой загрузке
+                "ref_label": "E (вар. 3, 28, 29)",
                 "mode": "by_rho_law",
                 "law_field": "service",
             },
             {
                 "key": "group_4_buffer_capacity",
                 "filename": "group_4_buffer_capacity.pdf",
-                "title": "Группа 4 (варианты 18–21): влияние ёмкости накопителя $E$",
                 "ids": [18, 19, 20, 21],
+                "ref_ids": [3, 5],  # K=3, E=1, P, E опорные точки при сопоставимой загрузке
+                "ref_label": "E=1 (вар. 3, 5)",
                 "mode": "buffer",
             },
             {
                 "key": "group_5_servers_count",
                 "filename": "group_5_servers_count.pdf",
-                "title": "Группа 5 (варианты 22–27): влияние числа приборов $K$",
                 "ids": [22, 23, 24, 25, 26, 27],
+                "ref_ids": [3, 4, 5],  # K=3, E=1, P, E reference points at matching rho
+                "ref_label": "K=3 (вар. 3–5)",
                 "mode": "servers",
             },
         ]
 
-        all_ids = [vid for g in groups_spec for vid in g["ids"]]
+        all_ids = list(dict.fromkeys(
+            vid
+            for g in groups_spec
+            for vid in (g["ids"] + g.get("ref_ids", []))
+        ))
         stats_by_vid = ReportFiller._group_stats_from_tables(experiment_tables, all_ids)
         saved_paths: Dict[str, str] = {}
 
@@ -298,6 +305,41 @@ class ReportFiller:
                     ax_l.plot(rhos, [d["l"] for d in pts], marker="s", label=law)
                     ax_pi.errorbar(rhos, [d["pi"] for d in pts], yerr=[d["pi_delta"] for d in pts], marker="^", capsize=3, label=law)
 
+                ref_pts = [
+                    stats_by_vid[vid][-1]
+                    for vid in spec.get("ref_ids", [])
+                    if stats_by_vid.get(vid)
+                ]
+                if ref_pts:
+                    ref_pts = sorted(ref_pts, key=lambda d: d["rho"])
+                    ref_rhos = [d["rho"] for d in ref_pts]
+                    ref_label = spec.get("ref_label", "ref")
+                    ax_w.errorbar(
+                        ref_rhos,
+                        [d["w"] for d in ref_pts],
+                        yerr=[d["w_delta"] for d in ref_pts],
+                        marker="D",
+                        linestyle="--",
+                        capsize=3,
+                        label=ref_label,
+                    )
+                    ax_l.plot(
+                        ref_rhos,
+                        [d["l"] for d in ref_pts],
+                        marker="D",
+                        linestyle="--",
+                        label=ref_label,
+                    )
+                    ax_pi.errorbar(
+                        ref_rhos,
+                        [d["pi"] for d in ref_pts],
+                        yerr=[d["pi_delta"] for d in ref_pts],
+                        marker="D",
+                        linestyle="--",
+                        capsize=3,
+                        label=ref_label,
+                    )
+
                 ReportFiller._style_axes(ax_w, "Среднее время ожидания $w$ (±95% ДИ)", "$\\rho$", "$w$")
                 ReportFiller._style_axes(ax_l, "Средняя длина очереди $l$", "$\\rho$", "$l$")
                 ReportFiller._style_axes(ax_pi, "Вероятность потерь $\\pi$ (±95% ДИ)", "$\\rho$", "$\\pi$")
@@ -322,6 +364,41 @@ class ReportFiller:
                     ax_l.plot(rhos, [d["l"] for d in pts], marker="s", label=f"E={cap}")
                     ax_pi.errorbar(rhos, [d["pi"] for d in pts], yerr=[d["pi_delta"] for d in pts], marker="^", capsize=3, label=f"E={cap}")
 
+                ref_pts = [
+                    stats_by_vid[vid][-1]
+                    for vid in spec.get("ref_ids", [])
+                    if stats_by_vid.get(vid)
+                ]
+                if ref_pts:
+                    ref_pts = sorted(ref_pts, key=lambda d: d["rho"])
+                    ref_rhos = [d["rho"] for d in ref_pts]
+                    ref_label = spec.get("ref_label", "E=1 (ref)")
+                    ax_w.errorbar(
+                        ref_rhos,
+                        [d["w"] for d in ref_pts],
+                        yerr=[d["w_delta"] for d in ref_pts],
+                        marker="D",
+                        linestyle="--",
+                        capsize=3,
+                        label=ref_label,
+                    )
+                    ax_l.plot(
+                        ref_rhos,
+                        [d["l"] for d in ref_pts],
+                        marker="D",
+                        linestyle="--",
+                        label=ref_label,
+                    )
+                    ax_pi.errorbar(
+                        ref_rhos,
+                        [d["pi"] for d in ref_pts],
+                        yerr=[d["pi_delta"] for d in ref_pts],
+                        marker="D",
+                        linestyle="--",
+                        capsize=3,
+                        label=ref_label,
+                    )
+
                 ReportFiller._style_axes(ax_w, "Время ожидания $w$ по ёмкости $E$", "$\\rho$", "$w$")
                 ReportFiller._style_axes(ax_l, "Длина очереди $l$ по ёмкости $E$", "$\\rho$", "$l$")
                 ReportFiller._style_axes(ax_pi, "Вероятность потерь $\\pi$ по ёмкости $E$", "$\\rho$", "$\\pi$")
@@ -345,10 +422,35 @@ class ReportFiller:
                     ax_w.errorbar(rhos, [d["w"] for d in pts], yerr=[d["w_delta"] for d in pts], marker="o", capsize=3, label=f"K={k_val}")
                     ax_l.plot(rhos, [d["l"] for d in pts], marker="s", label=f"K={k_val}")
 
+                ref_pts = [
+                    stats_by_vid[vid][-1]
+                    for vid in spec.get("ref_ids", [])
+                    if stats_by_vid.get(vid)
+                ]
+                if ref_pts:
+                    ref_pts = sorted(ref_pts, key=lambda d: d["rho"])
+                    ref_rhos = [d["rho"] for d in ref_pts]
+                    ref_label = spec.get("ref_label", "K=3 (ref)")
+                    ax_w.errorbar(
+                        ref_rhos,
+                        [d["w"] for d in ref_pts],
+                        yerr=[d["w_delta"] for d in ref_pts],
+                        marker="D",
+                        linestyle="--",
+                        capsize=3,
+                        label=ref_label,
+                    )
+                    ax_l.plot(
+                        ref_rhos,
+                        [d["l"] for d in ref_pts],
+                        marker="D",
+                        linestyle="--",
+                        label=ref_label,
+                    )
+
                 ReportFiller._style_axes(ax_w, "Время ожидания $w$ по числу приборов $K$", "$\\rho$", "$w$")
                 ReportFiller._style_axes(ax_l, "Длина очереди $l$ по числу приборов $K$", "$\\rho$", "$l$")
 
-            fig.suptitle(spec["title"], fontsize=11, fontweight="bold")
             fig.tight_layout(rect=[0, 0, 1, 0.94])
 
             pdf_path = out_dir / spec["filename"]
@@ -357,8 +459,12 @@ class ReportFiller:
             saved_paths[spec["key"]] = str(pdf_path)
 
         fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+        seen_conv_ids = set()
         for spec in groups_spec[1:]:
-            for vid in spec["ids"]:
+            for vid in spec["ids"] + spec.get("ref_ids", []):
+                if vid in seen_conv_ids:
+                    continue
+                seen_conv_ids.add(vid)
                 series = stats_by_vid.get(vid, [])
                 if not series:
                     continue

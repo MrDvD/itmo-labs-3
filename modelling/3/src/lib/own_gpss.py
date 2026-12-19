@@ -65,6 +65,9 @@ VARIANTS = [
     {"id": 25, "K": 2, "E": 1,   "a": 5.0,   "input": "P", "b": 5.0,  "service": "E"},
     {"id": 26, "K": 2, "E": 1,   "a": 4.286, "input": "P", "b": 6.0,  "service": "E"},
     {"id": 27, "K": 2, "E": 1,   "a": 3.889, "input": "P", "b": 7.0,  "service": "E"},
+
+    {"id": 28, "K": 3, "E": 1,   "a": 2.857, "input": "P", "b": 6.0,  "service": "E"},
+    {"id": 29, "K": 3, "E": 1,   "a": 2.222, "input": "P", "b": 6.0,  "service": "E"},
 ]
 
 
@@ -133,38 +136,32 @@ def _add_function(lines, name, rn, points):
         lines.append(f"{x:.10f},{int(y)}")
 
 
-def _trace_intervals():
-    intervals = []
+def _trace_intervals(target_mean=None, scale=SCALE):
+    raw = []
     for line_number, line in enumerate(TRACE_PATH.read_text().splitlines(), start=1):
         value = line.strip()
         if not value:
             continue
         if value.count(",") != 1:
             raise ValueError(f"Invalid trace value at {TRACE_PATH}:{line_number}: {value!r}")
-        try:
-            interval = float(value.replace(",", "."))
-        except ValueError as exc:
-            raise ValueError(
-                f"Invalid trace value at {TRACE_PATH}:{line_number}: {value!r}"
-            ) from exc
+        interval = float(value.replace(",", "."))
         if not math.isfinite(interval) or interval <= 0:
-            raise ValueError(
-                f"Trace intervals must be finite and positive at {TRACE_PATH}:{line_number}"
-            )
-        ticks = int(round(interval * SCALE))
-        if ticks <= 0:
-            raise ValueError(
-                f"Trace interval is below the time resolution at {TRACE_PATH}:{line_number}"
-            )
-        intervals.append(ticks)
+            raise ValueError(f"Trace intervals must be finite and positive at {TRACE_PATH}:{line_number}")
+        raw.append(interval)
 
-    if not intervals:
+    if not raw:
         raise ValueError(f"Trace file contains no intervals: {TRACE_PATH}")
-    return intervals
+
+    if target_mean is not None:
+        mean_raw = statistics.mean(raw)
+        factor = float(target_mean) / mean_raw
+        raw = [x * factor for x in raw]
+
+    return [max(1, int(round(x * scale))) for x in raw]
 
 
-def _add_trace_generators(lines, arrival_count):
-    intervals = _trace_intervals()
+def _add_trace_generators(lines, arrival_count, target_mean):
+    intervals = _trace_intervals(target_mean=target_mean)
     cycle = sum(intervals)
     first_times = []
     current_time = 0
@@ -237,7 +234,9 @@ def _build_program(
 
     # Arrival stream
     if input_law == "T":
-        _add_trace_generators(lines, int(measure) + int(warmup))
+        _add_trace_generators(
+            lines, int(measure) + int(warmup), target_mean=a
+        )
     else:
         lines.append("GENERATE FN$Arrival")
 

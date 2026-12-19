@@ -48,10 +48,11 @@ if __name__ == "__main__":
         with open('temp/context_cache.json', 'w') as f:
             json.dump(context, f, indent=2, ensure_ascii=False)
 
-    ReportFiller.plot_experiment_groups(
-        context,
-        pics_dir
-    )
+    if cfg['generate_plots']:
+        ReportFiller.plot_experiment_groups(
+            context,
+            str(pics_dir)
+        )
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()
