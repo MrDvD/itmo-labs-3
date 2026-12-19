@@ -4,5 +4,5 @@ report:
     name: main
 variant_num: 108
 random_seed: 475878
-cache_context: false
+cache_context: true
 generate_plots: true

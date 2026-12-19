@@ -21,37 +21,54 @@ class ReportFiller:
 
     @staticmethod
     def build_experiment_tables(context: Dict[str, Any]) -> Dict[str, Any]:
-        sample_sizes = context.get("sample_sizes", (1000, 5000, 10000))
-        replications = 5
+        default_sample_sizes = tuple(
+            int(n) for n in context.get("sample_sizes", (1000, 5000, 10000))
+        )
+        default_replications = int(context.get("replications", 5))
+        transient_ids = {1, 2, 3, 4, 5}
+        transient_sample_sizes = (500, 1000, 5000, 10000, 50000)
+        transient_replications = 3
+
         warmup = int(context.get("warmup", 0))
         base_seed = int(context.get("seed", 12345))
 
-        results_by_n = [
-            (
-                int(n),
-                run_experiments(
-                    measure=int(n),
-                    replications=replications,
-                    warmup=warmup,
-                    seed=base_seed + idx * 100000,
-                    include_snapshots=False,
-                ),
-            )
-            for idx, n in enumerate(sample_sizes)
-        ]
+        # Collect all (n_val, reps) pairs needed across transient and standard variants
+        needed_runs = set()
+        for n_val in default_sample_sizes:
+            needed_runs.add((n_val, default_replications))
+        for n_val in transient_sample_sizes:
+            needed_runs.add((n_val, transient_replications))
 
-        variant_ids = sorted(results_by_n[0][1]["variants"].keys(), key=int)
+        ordered_runs = sorted(needed_runs, key=lambda pair: (pair[0], pair[1]))
+        results_cache: Dict[tuple, Dict[str, Any]] = {}
+        for idx, (n_val, reps) in enumerate(ordered_runs):
+            results_cache[(n_val, reps)] = run_experiments(
+                measure=n_val,
+                replications=reps,
+                warmup=warmup,
+                seed=base_seed + idx * 100000,
+                include_snapshots=False,
+            )
+
+        sample_ref = results_cache[(default_sample_sizes[0], default_replications)]
+        variant_ids = sorted(sample_ref["variants"].keys(), key=int)
         tables = []
 
         for vid in variant_ids:
-            params = results_by_n[0][1]["variants"][vid]["params"]
+            vid_int = int(vid)
+            is_transient = vid_int in transient_ids
+            sizes_for_vid = transient_sample_sizes if is_transient else default_sample_sizes
+            reps_for_vid = transient_replications if is_transient else default_replications
+
+            params = sample_ref["variants"][vid]["params"]
             groups = []
             prev_pi = None
             prev_w = None
 
-            for n_val, results in results_by_n:
+            for n_val in sizes_for_vid:
+                results = results_cache[(n_val, reps_for_vid)]
                 vdata = results["variants"][vid]
-                runs = vdata.get("runs", [])
+                runs = vdata.get("runs", [])[:reps_for_vid]
 
                 w_values = [float(r["avg_waiting_time"]) for r in runs]
                 n_rep = len(w_values)
@@ -105,7 +122,7 @@ class ReportFiller:
                 })
 
             tables.append({
-                "id": int(vid),
+                "id": vid_int,
                 "params": params,
                 "groups": groups,
             })
@@ -183,6 +200,35 @@ class ReportFiller:
         ax.legend(fontsize=8, loc="best")
 
     @staticmethod
+    def _aggregate_group_point(group: Dict[str, Any], params: Dict[str, Any]) -> Dict[str, Any]:
+        rows = group.get("rows", [])
+        n_rows = len(rows)
+        rho_mean = statistics.mean(float(r["rho"]) for r in rows) if n_rows else 0.0
+        l_mean = statistics.mean(float(r["l"]) for r in rows) if n_rows else 0.0
+        w_mean = statistics.mean(float(r["w"]) for r in rows) if n_rows else 0.0
+        pi_mean = statistics.mean(float(r["pi"]) for r in rows) if n_rows else 0.0
+
+        if "delta" in group and group["delta"] is not None:
+            w_delta = float(group["delta"])
+        elif n_rows > 1:
+            w_std = statistics.stdev(float(r["w"]) for r in rows)
+            w_delta = 1.96 * w_std / math.sqrt(n_rows)
+        else:
+            w_delta = 0.0
+
+        return {
+            "N": int(group["N"]),
+            "params": params,
+            "rho": rho_mean,
+            "l": l_mean,
+            "w": w_mean,
+            "pi": pi_mean,
+            "w_delta": w_delta,
+            "sigma": float(group.get("sigma", 0.0) or 0.0),
+            "D": group.get("D"),
+        }
+
+    @staticmethod
     def plot_experiment_groups(
         context: Dict[str, Any],
         pics_dir: str,
@@ -254,35 +300,47 @@ class ReportFiller:
                 fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
                 ax_rho, ax_l, ax_w = axes
 
-                xs, ys_rho, ys_l, ys_w, yerr_w, labels = [], [], [], [], [], []
-                largest_n = 0
-                for vid in spec["ids"]:
-                    series = stats_by_vid.get(vid, [])
-                    if not series:
-                        continue
-                    pt = series[-1]
-                    largest_n = max(largest_n, pt["N"])
-                    xs.append(vid)
-                    labels.append(f"v{vid}\n(a={pt['params']['a']}, b={pt['params']['b']})")
-                    ys_rho.append(pt["rho"])
-                    ys_l.append(pt["l"])
-                    ys_w.append(pt["w"])
-                    yerr_w.append(pt["w_delta"])
+                table_by_id = {
+                    int(t["id"]): t for t in experiment_tables if int(t["id"]) in spec["ids"]
+                }
+                vids = [vid for vid in spec["ids"] if vid in table_by_id]
+                xs = list(range(len(vids)))
+                labels = []
+                series_by_n: Dict[int, List[Dict[str, Any]]] = {}
 
-                ax_rho.plot(xs, ys_rho, marker="o", label=f"N={largest_n}")
-                ReportFiller._style_axes(ax_rho, "Фактическая загрузка $\\rho$", "Вариант", "$\\rho$")
-                ax_rho.set_xticks(xs)
-                ax_rho.set_xticklabels(labels, fontsize=8)
+                for vid in vids:
+                    t = table_by_id[vid]
+                    params = t.get("params", {})
+                    labels.append(f"v{vid}\n(a={params.get('a')}, b={params.get('b')})")
+                    for grp in t.get("groups", []):
+                        pt = ReportFiller._aggregate_group_point(grp, params)
+                        series_by_n.setdefault(pt["N"], []).append(pt)
 
-                ax_l.plot(xs, ys_l, marker="s", label=f"N={largest_n}")
-                ReportFiller._style_axes(ax_l, "Средняя длина очереди $l$", "Вариант", "$l$")
-                ax_l.set_xticks(xs)
-                ax_l.set_xticklabels(labels, fontsize=8)
+                markers = ["o", "s", "^", "d", "P"]
+                for idx, n_val in enumerate(sorted(series_by_n)):
+                    pts = series_by_n[n_val]
+                    marker = markers[idx % len(markers)]
+                    lbl = f"N={n_val}"
+                    ax_rho.plot(xs, [p["rho"] for p in pts], marker=marker, label=lbl)
+                    ax_l.plot(xs, [p["l"] for p in pts], marker=marker, label=lbl)
+                    ax_w.errorbar(
+                        xs,
+                        [p["w"] for p in pts],
+                        yerr=[p["w_delta"] for p in pts],
+                        marker=marker,
+                        capsize=3,
+                        label=lbl,
+                    )
 
-                ax_w.errorbar(xs, ys_w, yerr=yerr_w, marker="^", capsize=3, label=f"N={largest_n}")
-                ReportFiller._style_axes(ax_w, "Время ожидания $w$ (±95% ДИ)", "Вариант", "$w$")
-                ax_w.set_xticks(xs)
-                ax_w.set_xticklabels(labels, fontsize=8)
+                for ax, title, ylabel in (
+                    (ax_rho, "Фактическая загрузка $\\rho$", "$\\rho$"),
+                    (ax_l, "Средняя длина очереди $l$", "$l$"),
+                    (ax_w, "Время ожидания $w$ (±95% ДИ)", "$w$"),
+                ):
+                    ReportFiller._style_axes(ax, title, "Вариант", ylabel)
+                    ax.set_xticks(xs)
+                    ax.set_xticklabels(labels, fontsize=8)
+                    ax.legend()
 
             elif mode == "by_rho_law":
                 law_field = spec["law_field"]
@@ -457,30 +515,5 @@ class ReportFiller:
             fig.savefig(pdf_path, format="pdf")
             plt.close(fig)
             saved_paths[spec["key"]] = str(pdf_path)
-
-        fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
-        seen_conv_ids = set()
-        for spec in groups_spec[1:]:
-            for vid in spec["ids"] + spec.get("ref_ids", []):
-                if vid in seen_conv_ids:
-                    continue
-                seen_conv_ids.add(vid)
-                series = stats_by_vid.get(vid, [])
-                if not series:
-                    continue
-                ns = [d["N"] for d in series]
-                axes[0].plot(ns, [d["w"] for d in series], marker="o", alpha=0.65, label=f"v{vid}")
-                axes[1].plot(ns, [d["pi"] for d in series], marker="s", alpha=0.65, label=f"v{vid}")
-        ReportFiller._style_axes(axes[0], "Сходимость $w$ по $N$", "$N$", "$w$")
-        ReportFiller._style_axes(axes[1], "Сходимость $\\pi$ по $N$", "$N$", "$\\pi$")
-        if axes[0].legend_:
-            axes[0].legend_.remove()
-        if axes[1].legend_:
-            axes[1].legend_.remove()
-        fig.tight_layout()
-        conv_path = out_dir / "convergence_by_N.pdf"
-        fig.savefig(conv_path, format="pdf")
-        plt.close(fig)
-        saved_paths["convergence_by_N"] = str(conv_path)
 
         return saved_paths
