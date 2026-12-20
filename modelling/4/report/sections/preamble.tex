@@ -1,0 +1,67 @@
+\usepackage{fontspec}
+\usepackage[english, russian]{babel}
+\usepackage{amsmath, amsthm, amssymb}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{tabularray}
+\usepackage{rotating}
+\usepackage{xcolor}
+\usepackage[a4paper,
+            left=3cm,
+            right=3cm,
+            top=2cm,
+            bottom=3cm]{geometry}
+
+\setmainfont{CMU Serif}
+\setsansfont{CMU Sans Serif}
+\setmonofont{CMU Typewriter Text}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,        % цветные ссылки (false - черные рамки)
+    linkcolor=black,        % цвет ссылок на разделы
+    urlcolor=blue,          % цвет URL-ссылок
+    citecolor=blue,         % цвет ссылок на литературу
+    pdfborder={0 0 0}       % убрать рамки вокруг ссылок
+}
+
+% Подключение библиографии
+\usepackage[
+    backend=biber,
+    style=gost-numeric,
+    sorting=none
+]{biblatex}
+\addbibresource{refs.bib}
+
+\newcommand{\abs}[1]{\left|#1\right|}
+
+\usepackage{tikz}  
+  \usetikzlibrary{calc, positioning, arrows.meta, shapes.misc, shapes.geometric, fit, backgrounds}
+\usepackage{adjustbox}
+
+\tikzset{
+    dot/.style = {
+    fill, 
+    circle, 
+    inner sep=0pt, 
+    minimum size=3pt
+  },
+}
+
+\usepackage{caption} % required for caption param
+\usepackage{minted}
+% Настройки для cyrillic листингов кода
+\setminted{
+    frame=single,
+    fontsize=\small,
+    linenos=true,
+    numbersep=5pt,
+    tabsize=4,
+    breaklines=true
+}
+\newenvironment{code}{\captionsetup{type=listing}}{}
+\renewcommand{\listingscaption}{Листинг}
+
+\DeclareTblrTemplate{conthead-text}{default}{(Продолжение)}
+\DeclareTblrTemplate{contfoot-text}{default}{См. далее}
