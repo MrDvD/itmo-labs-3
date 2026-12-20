@@ -1,79 +1,15 @@
-"""
-gpss_experiments.py
-
-Run all 27 GPSS experiment variants using martendo/gpss.py.
-Results are returned as a dictionary and are not written to disk.
-"""
-
-import argparse
 import math
-import re
-import json
 import statistics
-from pathlib import Path
 
 import sys
-from typing import Any, Dict
 sys.path.insert(0, "/opt/gpss.py")
 
 from gpss.parser import Parser
 from gpss.simulation import Simulation
 
 
-# ---------------------------------------------------------------------------
-# Global settings
-# ---------------------------------------------------------------------------
-
 SCALE = 1000          # time scale: 1.0 -> 1000 integer ticks
 FUNC_POINTS = 100     # number of points in each discrete approximation
-TRACE_PATH = Path(__file__).resolve().parents[2] / ".devcontainer" / "gpss" / "trace.txt"
-
-# Experiment plan from the table.
-# input laws:  P = Poisson/exponential, T = trace/deterministic,
-#              A = approximating flow (Erlang-2 here)
-# service laws: E = exponential, Er = Erlang-2, H = hyperexponential CV=1.5
-VARIANTS = [
-    # id, K, E, a, input, b, service
-    {"id": 1,  "K": 3, "E": 1,   "a": 2.0,   "input": "P", "b": 0.6,  "service": "E"},
-    {"id": 2,  "K": 3, "E": 1,   "a": 2.0,   "input": "P", "b": 1.8,  "service": "E"},
-    {"id": 3,  "K": 3, "E": 1,   "a": 4.0,   "input": "P", "b": 6.0,  "service": "E"},
-    {"id": 4,  "K": 3, "E": 1,   "a": 4.0,   "input": "P", "b": 8.4,  "service": "E"},
-    {"id": 5,  "K": 3, "E": 1,   "a": 4.0,   "input": "P", "b": 10.8, "service": "E"},
-
-    {"id": 6,  "K": 3, "E": 1,   "a": 4.0,   "input": "T", "b": 6.0,  "service": "E"},
-    {"id": 7,  "K": 3, "E": 1,   "a": 4.0,   "input": "T", "b": 8.4,  "service": "E"},
-    {"id": 8,  "K": 3, "E": 1,   "a": 4.0,   "input": "T", "b": 10.8, "service": "E"},
-    {"id": 9,  "K": 3, "E": 1,   "a": 4.0,   "input": "A", "b": 6.0,  "service": "E"},
-    {"id": 10, "K": 3, "E": 1,   "a": 4.0,   "input": "A", "b": 8.4,  "service": "E"},
-    {"id": 11, "K": 3, "E": 1,   "a": 4.0,   "input": "A", "b": 10.8, "service": "E"},
-
-    {"id": 12, "K": 3, "E": 1,   "a": 4.0,   "input": "P", "b": 6.0,  "service": "Er"},
-    {"id": 13, "K": 3, "E": 1,   "a": 2.857, "input": "P", "b": 6.0,  "service": "Er"},
-    {"id": 14, "K": 3, "E": 1,   "a": 2.222, "input": "P", "b": 6.0,  "service": "Er"},
-    {"id": 15, "K": 3, "E": 1,   "a": 4.0,   "input": "P", "b": 6.0,  "service": "H"},
-    {"id": 16, "K": 3, "E": 1,   "a": 2.857, "input": "P", "b": 6.0,  "service": "H"},
-    {"id": 17, "K": 3, "E": 1,   "a": 2.222, "input": "P", "b": 6.0,  "service": "H"},
-
-    {"id": 18, "K": 3, "E": 10,  "a": 4.0,   "input": "P", "b": 6.0,  "service": "E"},
-    {"id": 19, "K": 3, "E": 100, "a": 4.0,   "input": "P", "b": 6.0,  "service": "E"},
-    {"id": 20, "K": 3, "E": 10,  "a": 3.0,   "input": "P", "b": 8.1,  "service": "E"},
-    {"id": 21, "K": 3, "E": 100, "a": 3.0,   "input": "P", "b": 8.1,  "service": "E"},
-
-    {"id": 22, "K": 1, "E": 1,   "a": 10.0,  "input": "P", "b": 5.0,  "service": "E"},
-    {"id": 23, "K": 1, "E": 1,   "a": 8.571, "input": "P", "b": 6.0,  "service": "E"},
-    {"id": 24, "K": 1, "E": 1,   "a": 7.778, "input": "P", "b": 7.0,  "service": "E"},
-    {"id": 25, "K": 2, "E": 1,   "a": 5.0,   "input": "P", "b": 5.0,  "service": "E"},
-    {"id": 26, "K": 2, "E": 1,   "a": 4.286, "input": "P", "b": 6.0,  "service": "E"},
-    {"id": 27, "K": 2, "E": 1,   "a": 3.889, "input": "P", "b": 7.0,  "service": "E"},
-
-    {"id": 28, "K": 3, "E": 1,   "a": 2.857, "input": "P", "b": 6.0,  "service": "E"},
-    {"id": 29, "K": 3, "E": 1,   "a": 2.222, "input": "P", "b": 6.0,  "service": "E"},
-]
-
-
-# ---------------------------------------------------------------------------
-# Distribution approximation
-# ---------------------------------------------------------------------------
 
 def _cdf_for_law(mean_scaled, law):
     m = float(mean_scaled)
@@ -85,10 +21,10 @@ def _cdf_for_law(mean_scaled, law):
         theta = m / 2.0
         return lambda x: 1.0 - math.exp(-x / theta) * (1.0 + x / theta)
 
-    if law == "H": # hyperexponential with CV=1.5
-        q = 0.1899
-        t1 = 2.633 * m
-        t2 = 0.617 * m
+    if law == "H2":
+        q = (1.0 - math.sqrt(3.0 / 5.0)) / 2.0
+        t1 = m / (2.0 * q)
+        t2 = m / (2.0 * (1.0 - q))
         return lambda x: (
             q * (1.0 - math.exp(-x / t1))
             + (1.0 - q) * (1.0 - math.exp(-x / t2))
@@ -136,157 +72,6 @@ def _add_function(lines, name, rn, points):
         lines.append(f"{x:.10f},{int(y)}")
 
 
-def _trace_intervals(target_mean=None, scale=SCALE):
-    raw = []
-    for line_number, line in enumerate(TRACE_PATH.read_text().splitlines(), start=1):
-        value = line.strip()
-        if not value:
-            continue
-        if value.count(",") != 1:
-            raise ValueError(f"Invalid trace value at {TRACE_PATH}:{line_number}: {value!r}")
-        interval = float(value.replace(",", "."))
-        if not math.isfinite(interval) or interval <= 0:
-            raise ValueError(f"Trace intervals must be finite and positive at {TRACE_PATH}:{line_number}")
-        raw.append(interval)
-
-    if not raw:
-        raise ValueError(f"Trace file contains no intervals: {TRACE_PATH}")
-
-    if target_mean is not None:
-        mean_raw = statistics.mean(raw)
-        factor = float(target_mean) / mean_raw
-        raw = [x * factor for x in raw]
-
-    return [max(1, int(round(x * scale))) for x in raw]
-
-
-def _add_trace_generators(lines, arrival_count, target_mean):
-    intervals = _trace_intervals(target_mean=target_mean)
-    cycle = sum(intervals)
-    first_times = []
-    current_time = 0
-    for interval in intervals:
-        current_time += interval
-        first_times.append(current_time)
-
-    for index, first_time in enumerate(first_times):
-        if index >= arrival_count:
-            break
-        count = (arrival_count - index + len(intervals) - 1) // len(intervals)
-        lines.append(
-            f"TRACE{index:03d} GENERATE {cycle},0,{first_time},{count}"
-        )
-        lines.append("TRANSFER ,ROUTING,")
-
-
-# ---------------------------------------------------------------------------
-# GPSS model generation
-# ---------------------------------------------------------------------------
-
-def _service_laws(k, law):
-    if k == 3:
-        if law == "E":
-            return ["E", "E", "H"]
-        if law == "Er":
-            return ["Er", "Er", "Er"]
-        if law == "H":
-            return ["H", "H", "H"]
-    return [law] * k
-
-
-def _build_program(
-    variant: Dict[str, Any],
-    measure,
-    snap,
-    warmup=0
-):
-    k = int(variant["K"])
-    cap = int(variant["E"])
-    a = float(variant["a"])
-    b = float(variant["b"])
-    input_law = variant["input"]
-    service_law = variant["service"]
-    laws = _service_laws(k, service_law)
-
-    a_scaled = int(round(a * SCALE))
-    b_scaled = int(round(b * SCALE))
-
-    lines = [f"; variant {variant['id']} generated for gpss.py"]
-
-    # Functions
-    if input_law != "T":
-        arrival_law = "E" if input_law == "P" else "Er"
-        _add_function(
-            lines, "Arrival", 20,
-            _quantile_points(a_scaled, arrival_law)
-        )
-
-    for j, law in enumerate(laws, start=1):
-        _add_function(
-            lines, f"Srv{j}", 550 + j,
-            _quantile_points(b_scaled, law)
-        )
-
-    # The finite buffer is before server 2 for K>=2, before server 1 for K=1.
-    buffer_server = 2 if k >= 2 else 1
-    if cap > 0:
-        lines.append(f"BUF{buffer_server} STORAGE {cap}")
-
-    # Arrival stream
-    if input_law == "T":
-        _add_trace_generators(
-            lines, int(measure) + int(warmup), target_mean=a
-        )
-    else:
-        lines.append("GENERATE FN$Arrival")
-
-    # Routing
-    if k == 2:
-        # 75% -> S1, 25% -> S2
-        lines.append("ROUTING TRANSFER .75,S2_ADMIT,S1_ADMIT")
-    elif k == 3:
-        # 75% -> S1, 25% -> next; then 60% of remaining -> S2, 40% -> S3
-        lines.append("ROUTING TRANSFER .75,NEXT1,S1_ADMIT")
-        lines.append("NEXT1 TRANSFER .60,S3_ADMIT,S2_ADMIT")
-    else:
-        lines.append("ROUTING TRANSFER ,S1_ADMIT,")
-
-    # Server admission and service blocks
-    for j in range(1, k + 1):
-        lines.append(f"S{j}_ADMIT TRANSFER BOTH,S{j}_ENTER,DROP")
-
-        if j == buffer_server and cap > 0:
-            lines.append(f"S{j}_ENTER ENTER BUF{j},1")
-            lines.append(f"QUEUE Q{j}")
-            lines.append(f"SEIZE SRV{j}")
-            lines.append(f"DEPART Q{j}")
-            lines.append(f"LEAVE BUF{j},1")
-            lines.append(f"ADVANCE FN$Srv{j}")
-            lines.append(f"RELEASE SRV{j}")
-            lines.append("TERMINATE 1")
-        else:
-            lines.append(f"S{j}_ENTER SEIZE SRV{j}")
-            lines.append(f"ADVANCE FN$Srv{j}")
-            lines.append(f"RELEASE SRV{j}")
-            lines.append("TERMINATE 1")
-
-    lines.append("DROP TERMINATE 1")
-
-    # Optional warm-up with RESET. Default is 0 to avoid boundary effects.
-    if warmup and warmup > 0:
-        lines.append(f"START {int(warmup)},NP")
-        lines.append("RESET")
-
-    lines.append(f"START {int(measure)},NP,{int(snap)}")
-    lines.append("END")
-
-    return "\n".join(lines) + "\n"
-
-
-# ---------------------------------------------------------------------------
-# Running and extracting results
-# ---------------------------------------------------------------------------
-
 def _run_model(program, seed):
     parser = Parser()
     parser.parse(program=program)
@@ -301,439 +86,457 @@ def _run_model(program, seed):
     return sim
 
 
-def _parse_snapshots(reports):
-    """
-    Parse gpss.py text reports into cumulative utilization snapshots.
-    Returns list of (relative_clock, avg_facility_utilization_fraction).
-    """
-    snapshots = []
+NETWORK_CAPACITIES = {"1": 2, "2": 1, "3": 2, "4": 1}
+NETWORK_SERVICE_MEANS = {"1": 1.0, "2": 10.0, "3": 4.5, "4": 20.0}
+NETWORK_ROUTING = {
+    "p10": 0.1,
+    "p12": 0.3,
+    "p13": 0.3,
+    "p14": 1.0 - 0.1 - 0.3 - 0.3,
+}
+NETWORK_VISIT_RATIOS = {"1": 1.0, "2": 0.3, "3": 0.3, "4": 0.9}
+NETWORK_SERVICE_LAWS = ("E", "Er", "H2")
 
-    for report in reports:
-        m = re.search(r"Relative Clock:\s*([0-9.]+)", report)
-        if not m:
-            continue
 
-        clock = float(m.group(1)) / SCALE
+def _build_network_program(
+    network_type,
+    measure_time,
+    warmup,
+    service_law,
+    population=None,
+    arrival_rate=None,
+):
+    if network_type not in ("closed", "open"):
+        raise ValueError("network_type must be 'closed' or 'open'")
+    if service_law not in NETWORK_SERVICE_LAWS:
+        raise ValueError(f"Unknown network service law: {service_law}")
+    if network_type == "closed" and (population is None or int(population) < 1):
+        raise ValueError("closed network population must be a positive integer")
+    if network_type == "open" and (arrival_rate is None or float(arrival_rate) <= 0):
+        raise ValueError("open network arrival_rate must be positive")
 
-        # Only facility utilizations, not storage utilizations.
-        if "Facilities:" in report:
-            facility_part = report.split("Facilities:", 1)[1]
-            facility_part = facility_part.split("Queues:", 1)[0]
+    measure_ticks = max(1, int(round(float(measure_time) * SCALE)))
+    warmup_ticks = max(0, int(round(float(warmup) * SCALE)))
+    phase_start = max(1, warmup_ticks)
+    laws = {node: (service_law if node == "2" else "E") for node in NETWORK_CAPACITIES}
+    lines = [f"; {network_type} four-node network, node 2 service law {service_law}"]
+
+    if network_type == "open":
+        interarrival_mean = int(round(SCALE / float(arrival_rate or 0.0)))
+        _add_function(
+            lines, "Arrival", 20,
+            _quantile_points(interarrival_mean, "E"),
+        )
+
+    for node, capacity in NETWORK_CAPACITIES.items():
+        lines.append(f"ST{node} STORAGE {capacity}")
+        service_law_for_node = laws[node]
+        _add_function(
+            lines, f"Srv{node}", 550 + int(node),
+            _quantile_points(
+                int(round(NETWORK_SERVICE_MEANS[node] * SCALE)),
+                service_law_for_node,
+            ),
+        )
+
+    if network_type == "closed":
+            lines.append(f"GENERATE 0,,,{int(population or 0)}")
+    else:
+        lines.extend([
+            "GENERATE FN$Arrival",
+            "SOURCE_COUNT QUEUE QIN",
+            "DEPART QIN",
+            "TRANSFER ,S1_ADMIT",
+        ])
+
+    for node in NETWORK_CAPACITIES:
+        lines.extend([
+            f"S{node}_ADMIT QUEUE Q{node}",
+            f"S{node}_ENTER ENTER ST{node},1",
+            f"DEPART Q{node}",
+            f"ADVANCE FN$Srv{node}",
+            f"LEAVE ST{node},1",
+        ])
+        if node == "1":
+            if network_type == "closed":
+                lines.extend([
+                    "THROUGHPUT_COUNT QUEUE QOUT",
+                    "DEPART QOUT",
+                ])
+            if network_type == "closed":
+                lines.append("N1_ROUTE TRANSFER .1,NEXT12,S1_ADMIT")
+            else:
+                lines.append("N1_ROUTE TRANSFER .1,NEXT12,DROP")
+            lines.extend([
+                "NEXT12 TRANSFER .3333333333,NEXT13,S2_ADMIT",
+                "NEXT13 TRANSFER .5,S4_ADMIT,S3_ADMIT",
+            ])
+        elif node in ("2", "3"):
+            lines.append("TRANSFER ,S4_ADMIT")
+        elif network_type == "closed":
+            lines.append("TRANSFER ,S1_ADMIT")
         else:
-            facility_part = report
+            lines.extend([
+                "OUTPUT_COUNT QUEUE QOUT",
+                "DEPART QOUT",
+                "TERMINATE 0",
+            ])
 
-        utils = [
-            float(x) / 100.0
-            for x in re.findall(r"Avg\. utilization:\s*([0-9.]+)%", facility_part)
-        ]
-        if not utils:
-            continue
+    if network_type == "closed":
+        lines.extend([
+            "DROP TRANSFER ,S1_ADMIT",
+        ])
+    else:
+        lines.extend([
+            "DROP QUEUE QOUT",
+            "DEPART QOUT",
+            "TERMINATE 0",
+        ])
 
-        snapshots.append((clock, sum(utils) / len(utils)))
-
-    return snapshots
-
-
-def _interval_utilization(snapshots):
-    """
-    Convert cumulative utilization snapshots into interval utilization.
-    """
-    out = []
-    prev_t = 0.0
-    prev_u = 0.0
-
-    for t, u in snapshots:
-        if t > prev_t:
-            interval_u = (u * t - prev_u * prev_t) / (t - prev_t)
-            out.append((t, interval_u))
-        prev_t = t
-        prev_u = u
-
-    return out
+    lines.extend([
+        f"WARMUP_TIMER GENERATE 0,,{phase_start},1",
+        "TERMINATE 1",
+        f"MEASURE_TIMER GENERATE 0,,{phase_start + measure_ticks},1",
+        "TERMINATE 1",
+        "START 1,NP",
+        "RESET",
+        "START 1,NP",
+        "END",
+    ])
+    return "\n".join(lines) + "\n"
 
 
-def _estimate_transient(interval_snapshots, tol_abs=0.02, tol_frac=0.05):
-    """
-    Heuristic: first time after which interval utilization stays close
-    to its tail average.
-    """
-    if len(interval_snapshots) < 4:
-        return None
+def _network_metrics_from_sim(sim, network_type, population=None):
+    elapsed_ticks = max(1, sim.rel_time)
+    elapsed = elapsed_ticks / SCALE
+    nodes = {}
+    queues = {}
+    total_service_ticks = 0
+    total_service_entries = 0
+    total_waiting_ticks = 0
+    total_waiting_entries = 0
 
-    clocks = [t for t, _ in interval_snapshots]
-    vals = [u for _, u in interval_snapshots]
-
-    tail_len = max(3, len(vals) // 5)
-    final = statistics.mean(vals[-tail_len:])
-    tolerance = max(tol_abs, abs(final) * tol_frac)
-
-    last_bad = -1
-    for i, value in enumerate(vals):
-        if abs(value - final) > tolerance:
-            last_bad = i
-
-    if last_bad < 0:
-        return clocks[0]
-    if last_bad + 1 < len(clocks):
-        return clocks[last_bad + 1]
-    return clocks[-1]
-
-
-def _metrics_from_sim(sim, measure_n, include_snapshots=False):
-    facilities = list(sim.facilities.values())
-    queues = list(sim.queues.values())
-    storages = list(sim.storages.values())
-
-    served = sum(int(f.entries) for f in facilities)
-    total = int(measure_n)
-    dropped = max(total - served, 0)
-    loss_probability = dropped / total if total > 0 else 0.0
-
-    utilizations = [f.average_utilization for f in facilities]
-    avg_utilization = (
-        sum(utilizations) / len(utilizations) if utilizations else 0.0
-    )
-
-    total_busy_time = sum(f.utilization for f in facilities)
-    avg_service_time = (
-        total_busy_time / served / SCALE if served > 0 else 0.0
-    )
-
-    total_wait_time = sum(q.utilization for q in queues)
-    avg_waiting_time = (
-        total_wait_time / served / SCALE if served > 0 else 0.0
-    )
-
-    avg_response_time = avg_service_time + avg_waiting_time
-
-    avg_number_in_system = (
-        sum(utilizations)
-        + sum(q.average_content for q in queues)
-    )
-
-    measurement_time = sim.rel_time / SCALE
-    throughput = served / measurement_time if measurement_time > 0 else 0.0
-    max_queue = max((q.max_content for q in queues), default=0)
-
-    snapshots = _parse_snapshots(sim.reports)
-    interval_snaps = _interval_utilization(snapshots)
-    transient_time = _estimate_transient(interval_snaps)
-
-    facility_stats = {}
-    for f in facilities:
-        facility_stats[f.name] = {
-            "avg_utilization": f.average_utilization,
-            "entries": int(f.entries),
+    for node, storage in sim.storages.items():
+        busy_ticks = storage.utilization + (sim.time - storage.last_change) * storage.content
+        queue = sim.queues[f"Q{node}"]
+        queue_ticks = queue.utilization + (sim.time - queue.last_change) * queue.content
+        total_service_ticks += busy_ticks
+        total_service_entries += storage.entries
+        total_waiting_ticks += queue_ticks
+        total_waiting_entries += queue.entries
+        nodes[node.removeprefix("ST")] = {
+            "capacity": int(storage.capacity),
+            "entries": int(storage.entries),
+            "avg_utilization": busy_ticks / (elapsed_ticks * storage.capacity),
+            "avg_busy_servers": busy_ticks / elapsed_ticks,
             "avg_service_time": (
-                f.average_time / SCALE if f.average_time >= 0 else None
+                busy_ticks / storage.entries / SCALE if storage.entries else 0.0
             ),
+            "avg_number_in_service": busy_ticks / elapsed_ticks,
         }
-
-    buffer_stats = {}
-    for s in storages:
-        buffer_stats[s.name] = {
-            "capacity": int(s.capacity),
-            "avg_content": s.average_content,
-            "avg_time_in_buffer": (
-                s.average_time / SCALE if s.average_time >= 0 else None
-            ),
-            "entries": int(s.entries),
-            "max_content": int(s.max_content),
-            "avg_utilization": s.average_utilization,
-        }
-
-    queue_stats = {}
-    for q in queues:
-        queue_stats[q.name] = {
-            "max_content": int(q.max_content),
-            "avg_content": q.average_content,
+        queues[queue.name] = {
+            "entries": int(queue.entries),
+            "max_content": int(queue.max_content),
+            "avg_content": queue_ticks / elapsed_ticks,
             "avg_waiting_time": (
-                q.average_time / SCALE if q.average_time >= 0 else None
+                queue_ticks / queue.entries / SCALE if queue.entries else 0.0
             ),
-            "entries": int(q.entries),
         }
 
-    result = {
-        "served": int(served),
-        "dropped": int(dropped),
-        "completed": int(total),
-        "loss_probability": loss_probability,
-        "avg_utilization": avg_utilization,
-        "min_utilization": min(utilizations) if utilizations else 0.0,
-        "max_utilization": max(utilizations) if utilizations else 0.0,
+    closed_population = int(population or 0)
+    arrivals = int(sim.queues["QIN"].entries) if network_type == "open" else closed_population
+    completed = int(sim.queues["QOUT"].entries)
+    throughput = completed / elapsed if elapsed > 0 else 0.0
+    average_utilization = statistics.mean(
+        node["avg_utilization"] for node in nodes.values()
+    )
+    queue_length = sum(queue["avg_content"] for queue in queues.values())
+    number_in_system = sum(node["avg_number_in_service"] for node in nodes.values()) + queue_length
+    avg_service_time = (
+        total_service_ticks / total_service_entries / SCALE if total_service_entries else 0.0
+    )
+    avg_waiting_time = (
+        total_waiting_ticks / total_waiting_entries / SCALE if total_waiting_entries else 0.0
+    )
+
+    return {
+        "network_type": network_type,
+        "population": closed_population if network_type == "closed" else None,
+        "arrival_rate": arrivals / elapsed if network_type == "open" and elapsed else None,
+        "arrivals": arrivals,
+        "completed": completed,
+        "in_flight": max(arrivals - completed, 0) if network_type == "open" else closed_population,
+        "throughput": throughput,
+        "measurement_time": elapsed,
+        "avg_utilization": average_utilization,
+        "max_utilization": max((node["avg_utilization"] for node in nodes.values()), default=0.0),
         "avg_service_time": avg_service_time,
         "avg_waiting_time": avg_waiting_time,
-        "avg_response_time": avg_response_time,
-        "avg_number_in_system": avg_number_in_system,
-        "max_queue": max_queue,
-        "throughput": throughput,
-        "measurement_time": measurement_time,
-        "transient_time": transient_time,
-        "facility_stats": facility_stats,
-        "buffer_stats": buffer_stats,
-        "queue_stats": queue_stats,
+        "avg_response_time": number_in_system / throughput if throughput > 0 else 0.0,
+        "avg_number_in_queue": queue_length,
+        "avg_number_in_system": number_in_system,
+        "max_queue": max((q["max_content"] for q in queues.values()), default=0),
+        "node_stats": nodes,
+        "queue_stats": queues,
     }
 
-    if include_snapshots:
-        result["snapshots"] = [
-            {"time": t, "avg_utilization": u} for t, u in snapshots
-        ]
-        result["interval_utilization"] = [
-            {"time": t, "interval_avg_utilization": u}
-            for t, u in interval_snaps
-        ]
 
-    return result
+def _run_network_case(
+    network_type,
+    measure_time,
+    warmup,
+    service_law,
+    seed,
+    population=None,
+    arrival_rate=None,
+):
+    program = _build_network_program(
+        network_type=network_type,
+        measure_time=measure_time,
+        warmup=warmup,
+        service_law=service_law,
+        population=population,
+        arrival_rate=arrival_rate,
+    )
+    sim = _run_model(program, seed)
+    metrics = _network_metrics_from_sim(
+        sim,
+        network_type=network_type,
+        population=population,
+    )
+    metrics["seed"] = int(seed)
+    return metrics
 
 
-def _aggregate_runs(runs):
-    keys = [
-        "served",
-        "dropped",
-        "completed",
-        "loss_probability",
-        "avg_utilization",
-        "avg_service_time",
-        "avg_waiting_time",
-        "avg_response_time",
-        "avg_number_in_system",
-        "max_queue",
-        "throughput",
-        "measurement_time",
-        "transient_time",
-    ]
+def _network_metric_summary(values):
+    if not values:
+        return {"mean": 0.0, "std": 0.0, "ci95": 0.0, "min": 0.0, "max": 0.0, "n": 0}
+    mean = statistics.mean(values)
+    std = statistics.stdev(values) if len(values) > 1 else 0.0
+    return {
+        "mean": mean,
+        "std": std,
+        "ci95": 1.96 * std / math.sqrt(len(values)) if len(values) > 1 else 0.0,
+        "min": min(values),
+        "max": max(values),
+        "n": len(values),
+    }
 
-    aggregate = {}
 
-    for key in keys:
-        values = []
-        for run in runs:
-            value = run.get(key)
-            if isinstance(value, (int, float)) and value is not None:
-                values.append(float(value))
+def _summarize_network_runs(runs):
+    scalar_metrics = (
+        "arrivals", "completed", "in_flight", "arrival_rate", "throughput",
+        "measurement_time", "avg_utilization", "max_utilization", "avg_service_time",
+        "avg_waiting_time", "avg_response_time", "avg_number_in_queue",
+        "avg_number_in_system", "max_queue",
+    )
+    aggregate = {
+        metric: _network_metric_summary([
+            float(run[metric]) for run in runs if run.get(metric) is not None
+        ])
+        for metric in scalar_metrics
+    }
+    aggregate["node_stats"] = {}
+    aggregate["queue_stats"] = {}
 
-        if not values:
-            continue
-
-        aggregate[key] = {
-            "mean": statistics.mean(values),
-            "std": statistics.pstdev(values) if len(values) > 1 else 0.0,
-            "min": min(values),
-            "max": max(values),
-            "n": len(values),
+    node_names = sorted({name for run in runs for name in run["node_stats"]}, key=int)
+    for node in node_names:
+        metrics = sorted({
+            metric for run in runs for metric in run["node_stats"].get(node, {})
+        })
+        aggregate["node_stats"][node] = {
+            metric: _network_metric_summary([
+                float(run["node_stats"][node][metric])
+                for run in runs if node in run["node_stats"]
+            ])
+            for metric in metrics
         }
 
+    queue_names = sorted({name for run in runs for name in run["queue_stats"]})
+    for queue in queue_names:
+        metrics = sorted({
+            metric for run in runs for metric in run["queue_stats"].get(queue, {})
+        })
+        aggregate["queue_stats"][queue] = {
+            metric: _network_metric_summary([
+                float(run["queue_stats"][queue][metric])
+                for run in runs if queue in run["queue_stats"]
+            ])
+            for metric in metrics
+        }
     return aggregate
 
 
-def run_control_run(measure=100000, snap=None, warmup=0, replications=1, seed=475878):
-    """Run the original three-server system and return report comparison metrics."""
-    if snap is None:
-        snap = max(1, int(measure) // 40)
-
-    variant = {
-        "id": 0,
-        "K": 3,
-        "E": 1,
-        "a": 1.0 / 0.6,
-        "input": "P",
-        "b": 10.0,
-        "service": "E",
-    }
-    routing = (0.75, 0.15, 0.10)
-    runs = []
-
-    program = _build_program(variant, measure, snap, warmup)
-    for replication in range(int(replications)):
-        run_seed = int(seed) + replication
-        sim = _run_model(program, run_seed)
-        runs.append(_metrics_from_sim(sim, measure_n=measure))
-
-    per_server = []
-    for server_index, routing_probability in enumerate(routing, start=1):
-        server_name = f"SRV{server_index}"
-        queue_name = f"Q{server_index}"
-        samples = [run["facility_stats"][server_name] for run in runs]
-        utilization = statistics.mean(sample["avg_utilization"] for sample in samples)
-        queue_length = statistics.mean(
-            run["queue_stats"].get(queue_name, {}).get("avg_content", 0.0)
-            for run in runs
-        )
-        throughput = statistics.mean(
-            sample["entries"] / run["measurement_time"]
-            if run["measurement_time"] > 0 else 0.0
-            for sample, run in zip(samples, runs)
-        )
-        waiting_time = queue_length / throughput if throughput > 0 else 0.0
-        service_time = statistics.mean(
-            sample["avg_service_time"] or 0.0 for sample in samples
-        )
-
-        per_server.append({
-            "offered_load": 0.6 * routing_probability * variant["b"],
-            "utilization": utilization,
-            "queue_length": queue_length,
-            "number_in_system": utilization + queue_length,
-            "waiting_time": waiting_time,
-            "time_in_system": service_time + waiting_time,
-            "throughput": throughput,
-        })
-
-    mean_utilization = statistics.mean(
-        server["utilization"] for server in per_server
-    )
-    total_queue_length = sum(server["queue_length"] for server in per_server)
-    total_throughput = sum(server["throughput"] for server in per_server)
-    total_waiting_time = (
-        total_queue_length / total_throughput if total_throughput > 0 else 0.0
-    )
-    mean_service_time = statistics.mean(run["avg_service_time"] for run in runs)
-
-    routing = (0.75, 0.15, 0.10)
-    for i, p in enumerate(routing, start=1):
-        srv = f"SRV{i}"
-        routed = measure * p
-        served_i = statistics.mean(
-            run["facility_stats"][srv]["entries"] for run in runs
-        )
-        dropped_i = max(routed - served_i, 0)
-        loss_i = dropped_i / routed if routed > 0 else 0.0
-        per_server[i - 1]["loss_probability"] = loss_i
-
-    return {
-        "config": {
-            "arrival_rate": 0.6,
-            "routing": list(routing),
-            "service_time_mean": variant["b"],
-            "service_laws": _service_laws(3, "E"),
-            "queue_capacity": 1,
-            "measure": int(measure),
-            "warmup": int(warmup),
-            "replications": int(replications),
-            "seed": int(seed),
-        },
-        "servers": per_server,
-        "system": {
-            "offered_load": sum(server["offered_load"] for server in per_server),
-            "mean_utilization": mean_utilization,
-            "queue_length": total_queue_length,
-            "number_in_system": sum(
-                server["utilization"] for server in per_server
-            ) + total_queue_length,
-            "waiting_time": total_waiting_time,
-            "time_in_system": mean_service_time + total_waiting_time,
-            "loss_probability": statistics.mean(
-                run["loss_probability"] for run in runs
-            ),
-            "throughput": total_throughput,
-        },
-    }
+def _estimate_critical_population(points, relative_tolerance=0.03, tail_points=3):
+    if len(points) < tail_points:
+        return None
+    tail = points[-tail_points:]
+    asymptotic = statistics.mean(point["aggregate"]["throughput"]["mean"] for point in tail)
+    if asymptotic <= 0:
+        return None
+    for index, point in enumerate(points):
+        later = points[index:]
+        if all(
+            abs(item["aggregate"]["throughput"]["mean"] - asymptotic)
+            <= relative_tolerance * asymptotic
+            for item in later
+        ):
+            return {
+                "population": int(point["population"]),
+                "throughput_reference": asymptotic,
+                "relative_tolerance": relative_tolerance,
+            }
+    return None
 
 
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
-
-def run_experiments(
-    measure=10000,
-    snap=None,
-    warmup=0,
-    replications=1,
-    seed=12345,
-    include_snapshots=False,
+def run_network_experiments(
+    population_values=(1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50),
+    arrival_rates=None,
+    arrival_rate_factors=(0.25, 0.5, 0.75, 0.9, 0.98, 1.0, 1.02, 1.1, 1.25),
+    measure_time: float = 20000.0,
+    warmup: float = 2000.0,
+    replications=5,
+    seed=475878,
+    service_laws=NETWORK_SERVICE_LAWS,
 ):
-    if snap is None:
-        snap = max(1, int(measure) // 40)
+    """Run population and input-rate sweeps for the four-node closed/open network."""
+    populations = tuple(sorted({int(value) for value in population_values}))
+    if not populations or populations[0] < 1:
+        raise ValueError("population_values must contain positive integers")
+    if int(replications) < 1:
+        raise ValueError("replications must be at least one")
+    if float(measure_time) <= 0 or float(warmup) < 0:
+        raise ValueError("measure_time must be positive and warmup nonnegative")
+
+    critical_rate = min(
+        NETWORK_CAPACITIES[node] / (NETWORK_VISIT_RATIOS[node] * NETWORK_SERVICE_MEANS[node])
+        for node in NETWORK_CAPACITIES
+    )
+    rates = (
+        tuple(sorted({float(value) for value in arrival_rates}))
+        if arrival_rates is not None
+        else tuple(sorted({critical_rate * float(factor) for factor in arrival_rate_factors}))
+    )
+    if not rates or rates[0] <= 0:
+        raise ValueError("arrival rates must be positive")
 
     results = {
         "config": {
-            "measure": int(measure),
-            "snap": int(snap),
-            "warmup": int(warmup),
+            "population_values": list(populations),
+            "arrival_rates": list(rates),
+            "arrival_rate_factors": list(arrival_rate_factors),
+            "measure_time": float(measure_time),
+            "warmup": float(warmup),
             "replications": int(replications),
             "seed": int(seed),
             "time_scale": SCALE,
             "function_points": FUNC_POINTS,
+            "critical_population_tolerance": 0.03,
         },
         "assumptions": {
-            "routing": "K=3: 0.75/0.15/0.10; K=2: 0.75/0.25; K=1: all to S1",
-            "buffer_server": "server 2 for K>=2, server 1 for K=1",
-            "T_input": "trace-driven interarrival intervals repeated cyclically",
-            "A_input": "Erlang-2 approximation",
-            "Er_service": "Erlang-2",
-            "H_service": "hyperexponential CV=1.5, balanced means",
-            "K3_E_service": "first two exponential, third hyperexponential",
+            "routing": dict(NETWORK_ROUTING),
+            "unlabelled_probability": "p14 is the complement; p14=0.3",
+            "closed_p10": "immediate return from node 1 to node 1 via node 0",
+            "open_p10": "exit from node 1 to the sink",
+            "single_successor_routes": "nodes 2 and 3 route to node 4; closed node 4 routes to node 1; open node 4 exits",
+            "service_means": dict(NETWORK_SERVICE_MEANS),
+            "server_counts": dict(NETWORK_CAPACITIES),
+            "node2_service_laws": {
+                "E": "exponential",
+                "Er": "Erlang-2",
+                "H2": "hyperexponential with CV=2",
+            },
+            "confidence_interval": "normal 95% interval across independent replications",
         },
-        "variants": {},
+        "theory": {
+            "visit_ratios_per_external_arrival": dict(NETWORK_VISIT_RATIOS),
+            "node_capacity_rates": {
+                node: NETWORK_CAPACITIES[node] / (
+                    NETWORK_VISIT_RATIOS[node] * NETWORK_SERVICE_MEANS[node]
+                )
+                for node in NETWORK_CAPACITIES
+            },
+            "critical_arrival_rate": critical_rate,
+            "bottleneck_node": min(
+                NETWORK_CAPACITIES,
+                key=lambda node: NETWORK_CAPACITIES[node] / (
+                    NETWORK_VISIT_RATIOS[node] * NETWORK_SERVICE_MEANS[node]
+                ),
+            ),
+        },
+        "closed": {},
+        "open": {},
+        "thresholds": {},
     }
 
-    for variant in VARIANTS:
-        vid = str(variant["id"])
-        runs = []
+    run_index = 0
+    for law in service_laws:
+        closed_points = []
+        for population in populations:
+            runs = []
+            for replication in range(int(replications)):
+                run_seed = int(seed) + run_index * 1000 + replication
+                runs.append(_run_network_case(
+                    "closed", measure_time, warmup, law, run_seed,
+                    population=population,
+                ))
+            run_index += 1
+            closed_points.append({
+                "population": population,
+                "service_law_node2": law,
+                "runs": runs,
+                "aggregate": _summarize_network_runs(runs),
+            })
 
-        program = _build_program(
-            variant,
-            measure=measure,
-            snap=snap,
-            warmup=warmup,
-        )
+        open_points = []
+        for rate in rates:
+            runs = []
+            for replication in range(int(replications)):
+                run_seed = int(seed) + run_index * 1000 + replication
+                runs.append(_run_network_case(
+                    "open", measure_time, warmup, law, run_seed,
+                    arrival_rate=rate,
+                ))
+            run_index += 1
+            open_points.append({
+                "arrival_rate": rate,
+                "service_law_node2": law,
+                "theoretical_node_utilization": {
+                    node: rate * NETWORK_VISIT_RATIOS[node] * NETWORK_SERVICE_MEANS[node]
+                    / NETWORK_CAPACITIES[node]
+                    for node in NETWORK_CAPACITIES
+                },
+                "runs": runs,
+                "aggregate": _summarize_network_runs(runs),
+            })
 
-        for rep in range(int(replications)):
-            sim = _run_model(program, seed + variant["id"] * 1000 + rep)
-            metrics = _metrics_from_sim(
-                sim,
-                measure_n=measure,
-                include_snapshots=include_snapshots,
+        results["closed"][law] = closed_points
+        results["open"][law] = open_points
+        population_threshold = _estimate_critical_population(closed_points)
+
+        sustainable_rates = []
+        for point in open_points:
+            completed = point["aggregate"]["completed"]["mean"]
+            arrivals = point["aggregate"]["arrivals"]["mean"]
+            completion_ratio = completed / arrivals if arrivals > 0 else 0.0
+            upper_utilizations = [
+                stats["avg_utilization"]["mean"] + stats["avg_utilization"]["ci95"]
+                for stats in point["aggregate"]["node_stats"].values()
+            ]
+            point["completion_ratio"] = completion_ratio
+            point["empirically_sustainable"] = (
+                completion_ratio >= 0.95 and all(value < 1.0 for value in upper_utilizations)
             )
-            metrics["replication"] = rep
-            metrics["seed"] = seed + variant["id"] * 1000 + rep
-            runs.append(metrics)
+            if point["empirically_sustainable"]:
+                sustainable_rates.append(point["arrival_rate"])
 
-        results["variants"][vid] = {
-            "params": dict(variant),
-            "service_laws": _service_laws(
-                int(variant["K"]), variant["service"]
+        results["thresholds"][law] = {
+            "critical_population": population_threshold,
+            "theoretical_critical_arrival_rate": critical_rate,
+            "highest_tested_empirically_sustainable_arrival_rate": (
+                max(sustainable_rates) if sustainable_rates else None
             ),
-            "runs": runs,
-            "aggregate": _aggregate_runs(runs),
+            "bottleneck_node": results["theory"]["bottleneck_node"],
         }
 
     return results
-
-
-def get_gpss_control_results(
-    measure=100000, snap=None, warmup=0, replications=1, seed=475878,
-):
-    """
-    Run the control experiment and return a flat dict in the same
-    {metric: [П1, П2, П3, Σ]} shape as WINMARK_REFERENCE.
-    """
-    result = run_control_run(
-        measure=measure, snap=snap, warmup=warmup,
-        replications=replications, seed=seed,
-    )
-    servers = result["servers"]
-    system  = result["system"]
-    col = lambda key: [s[key] for s in servers]
-    return {
-        'A':       col("offered_load")     + [system["offered_load"]],
-        'rho':     col("utilization")      + [system["mean_utilization"]],
-        'l':       col("queue_length")     + [system["queue_length"]],
-        'm':       col("number_in_system") + [system["number_in_system"]],
-        'w':       col("waiting_time")     + [system["waiting_time"]],
-        'u':       col("time_in_system")   + [system["time_in_system"]],
-        'pi':      col("loss_probability") + [system["loss_probability"]],
-        'lambdap': col("throughput")       + [system["throughput"]],
-    }
-
-if __name__ == "__main__":
-    argument_parser = argparse.ArgumentParser(description="Run GPSS experiments.")
-    arguments = argument_parser.parse_args()
-
-    result = run_experiments(
-        measure=10000,
-        replications=1,
-        warmup=0,
-        include_snapshots=False,
-    )
-    print(json.dumps(result, indent=2, ensure_ascii=False))

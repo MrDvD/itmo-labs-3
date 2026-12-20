@@ -1,3 +1,53 @@
 \subsection{Проведение имитационных экспериментов}
 
-\dots
+\subsubsection{Планирование экспериментов}
+
+Для начала необходимо определить, что именно будет исследоваться в ходе экспериментов с замкнутой и разомкнутой сетями массого обслуживания. 
+
+Для ЗСеМО будет определено следующее:
+\begin{itemize}
+    \item критическое число заявок $M^\ast$, начиная с которого производительность системы не изменяется;
+    \item узкое место в системе, которое ограничивает производительность;
+    \item оценка влияния применения неэкспоненциальных распределений длительности обслуживания на производительность системы при различных значениях числа заявок $M$.
+\end{itemize}
+
+Для РСеМО будет определено следующее:
+\begin{itemize}
+    \item критическое значение интенсивности поступления заявок $\lambda^\ast$, при которой в сети отсутствуют перегрузки;
+    \item узкое место в системе, которое ограничивает производительность;
+    \item оценка влияния применения неэкспоненциальных распределений длительности обслуживания на производительность системы при различных значениях интенсивности поступления заявок $\lambda$.
+\end{itemize}
+
+\subsubsection{Влияние числа заявок на производительность ЗСеМО}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/closed_network_throughput.pdf}
+    \caption{Влияние числа заявок на производительность ЗСеМО.}
+    \label{fig:closed_network_performance}
+\end{figure}
+
+\subsubsection{Влияние интенсивности поступления заявок на производительность РСеМО}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/open_network_throughput.pdf}
+    \caption{Влияние интенсивности поступления заявок на производительность РСеМО.}
+    \label{fig:open_network_performance}
+\end{figure}
+
+\subsubsection{Локализация узкого места в сети}
+
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{pics/closed_network_node_utilization.pdf}
+    \caption{Поиск узкого места в ЗСеМО.}
+    \label{fig:closed_network_bottleneck}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/open_network_node_utilization.pdf}
+    \caption{Поиск узкого места в РСеМО.}
+    \label{fig:open_network_bottleneck}
+\end{figure}

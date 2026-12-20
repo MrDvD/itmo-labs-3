@@ -11,21 +11,7 @@ from lib.report import ReportFiller
 def generate_context() -> Dict[str, Any]:
     context: Dict[str, Any] = {}
 
-    # context = ReportFiller.calc_control_run_table(
-    #     context,
-    #     {
-    #         'A': [4.5, 0.9, 0.6, 6.0],
-    #         'rho': [0.8511, 0.949, 0.819, 0.87303],
-    #         'l': [0, 0.743, 0, 0.743],
-    #         'm': [0.8511, 0.949, 0.819, 3.3621],
-    #         'w': [0, 7.82929, 0, 2.83685],
-    #         'u': [10, 17.82929, 10, 12.83685],
-    #         'pi': [0.8511, 0.949, 0.819, 0.56348],
-    #         'lambdap': [0.08511, 0.0949, 0.0819, 0.26191],
-    #     }
-    # )
-
-    # context = ReportFiller.build_experiment_tables(context)
+    context = ReportFiller.build_network_experiment_tables(context)
 
     return context
 
@@ -47,6 +33,9 @@ if __name__ == "__main__":
         context = generate_context()
         with open('temp/context_cache.json', 'w') as f:
             json.dump(context, f, indent=2, ensure_ascii=False)
+
+    if cfg['generate_plots']:
+        ReportFiller.plot_network_experiments(context, str(pics_dir))
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()
