@@ -82,6 +82,10 @@
     line width=0.8pt,
     ->
   },
+  empty_edge/.style={
+    draw=black,
+    line width=0.8pt
+  },
   node distance=2.2cm and 2.8cm
 ]
   % Nodes
@@ -95,7 +99,7 @@
   \node[font=\large, left=0.3cm of zero_coord] (zero) {«0»};
 
   % Loop around n1 routed through zero_coord
-\draw[edge] (n1) edge[bend right=65] node[pos=0.35, above left, font=\large] {$p_{10}$} (zero_coord);
+  \draw[empty_edge] (n1) edge[bend right=65] node[pos=0.35, above left, font=\large] {$p_{10}$} (zero_coord);
   \draw[edge] (zero_coord) edge[bend right=65] (n1);
 
   % Forward edges

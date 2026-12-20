@@ -1,0 +1,168 @@
+\subsection{Описание моделей замкнутой и разомкнутой сетей массового обслуживания}
+
+В данном разделе рассматриваются две модели линейной сети массового обслуживания: замкнутая и разомкнутая. Для обеих моделей приняты общие допущения и предположения:
+\begin{itemize}
+    \item дисциплина обслуживания --- FIFO;
+    \item буферы очередей неограничены;
+    \item переключения между состояниями происходят мгновенно;
+    \item длительности обслуживания в узлах распределены экспоненциально, если не указано иное.
+\end{itemize}
+
+\subsubsection{Замкнутая сеть массового обслуживания}
+
+По условию учебно-исследовательской работы составим описание рассматриваемой замкнутой сети массового обслуживания (ЗСеМО):
+
+\begin{itemize}
+    \item количество потоков заявок: $H = 1$;
+    \item количество узлов в сети: $n = 4$;
+    \item количество приборов в узлах:
+    \[
+        K_1 = K_3 = 2, \quad K_2 = K_4 = 1;
+    \]
+    \item средние длительности обслуживания заявок в узлах:
+    \[
+        b_1 = 1\text{ с}, \quad b_2 = 10\text{ с}, \quad b_3 = 4{,}5\text{ с}, \quad b_4 = 20\text{ с};
+    \]
+    \item вероятности передачи заявок между узлами: см. рисунок~\ref{fig:closed_network} \textit{(для линейной СеМО сумма вероятностей исходящих переходов из каждого узла равна $1$)};
+    \item коэффициенты передачи $e_i$ определяются из системы уравнений баланса потоков:
+    \[
+        e_j = \sum_{i=1}^{n} e_i p_{ij}, \quad j = 1,\dots,n,
+    \]
+    с нормировкой $e_1 = 1$.
+\end{itemize}
+
+Структурная схема ЗСеМО приведена на рисунке~\ref{fig:closed_network}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  >=Stealth,
+  node/.style={
+    circle,
+    draw=black,
+    line width=1.4pt,
+    fill=gray!18,
+    minimum size=1.15cm,
+    font=\Large
+  },
+  port/.style={
+    circle,
+    draw=black,
+    line width=0.9pt,
+    fill=white,
+    inner sep=0pt,
+    minimum size=4.4pt
+  },
+  edge/.style={
+    draw=black,
+    line width=0.8pt,
+    ->
+  },
+  empty_edge/.style={
+    draw=black,
+    line width=0.8pt
+  },
+  node distance=2.2cm and 2.8cm
+]
+    % Nodes
+    \node[node] (n1) {1};
+    \node[node, above right=0.35cm and 1.8cm of n1] (n2) {2};
+    \node[node, below right=0.35cm and 1.8cm of n1] (n3) {3};
+    \node[node, below right=0.35cm and 1.8cm of n2] (n4) {4};
+
+    % Source port & label relative to n1
+    \node[port, left=0.95cm of n1] (zero_coord) {};
+    \node[font=\large, left=0.3cm of zero_coord] (zero) {«0»};
+
+    % Loop around n1 routed through zero_coord
+    \draw[empty_edge] (n1) edge[bend right=65] node[pos=0.35, above left, font=\large] {$0{,}1$} (zero_coord);
+    \draw[edge] (zero_coord) edge[bend right=65] (n1);
+
+    % Forward edges
+    \draw[edge] (n1) -- node[above left, font=\large] {$0{,}3$} (n2);
+    \draw[edge] (n1) -- node[below left, font=\large] {$0{,}6$} (n3);
+    \draw[edge] (n2) -- (n4);
+    \draw[edge] (n3) -- (n4);
+
+    % Feedback arc from n4 back to n1
+    \draw[edge] (n4) edge[bend right=75] (n1);
+\end{tikzpicture}
+\caption{Структурная схема замкнутой сети массового обслуживания.}
+\label{fig:closed_network}
+\end{figure}
+
+\subsubsection{Разомкнутая сеть массового обслуживания}
+
+Разомкнутая сеть массового обслуживания получается из ЗСеМО путём разрыва цикла циркуляции заявок и введения внешнего источника и стока.
+
+Сравнение характеристик РСеМО и ЗСеМО выполняется при условии равенства интенсивности входящего потока $\lambda$ в РСеМО и пропускной способности ЗСеМО:
+
+\begin{itemize}
+    \item структурные и нагрузочные параметры узлов сохраняются такими же, как в ЗСеМО;
+    \item коэффициенты передач $e_i$ для РСеМО с внешним поступлением в узел~1 находятся из системы:
+    \[
+        e_j = p_{0j} + \sum_{i=1}^{n} e_i p_{ij}, \quad j = 1,\dots,n;
+    \]
+    \item условие стационарности, то есть отсутствия перегрузок:
+    \[
+        \rho_i = \frac{\lambda e_i b_i}{K_i} < 1,\quad i = 1,\dots,n.
+    \]
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  >=Stealth,
+  node/.style={
+    circle,
+    draw=black,
+    line width=1.4pt,
+    fill=gray!18,
+    minimum size=1.15cm,
+    font=\Large
+  },
+  port/.style={
+    circle,
+    draw=black,
+    line width=0.9pt,
+    fill=white,
+    inner sep=0pt,
+    minimum size=4.4pt
+  },
+  edge/.style={
+    draw=black,
+    line width=0.8pt,
+    ->
+  },
+  empty_edge/.style={
+    draw=black,
+    line width=0.8pt
+  },
+  node distance=2.2cm and 2.8cm
+]
+    % Nodes
+    \node[node] (n1) {1};
+    \node[node, above right=0.35cm and 1.8cm of n1] (n2) {2};
+    \node[node, below right=0.35cm and 1.8cm of n1] (n3) {3};
+    \node[node, below right=0.35cm and 1.8cm of n2] (n4) {4};
+
+    % Source port & label relative to n1
+    \node[port, left=0.95cm of n1] (zero_coord) {};
+    \node[font=\large, left=0.3cm of zero_coord] (zero) {«0»};
+
+    % Loop around n1 routed through zero_coord
+    \draw[edge] (n1) edge[bend right=65] node[pos=0.35, above left, font=\large] {$0{,}1$} (zero_coord);
+    \draw[edge] (zero_coord) edge[bend right=65] (n1);
+
+    % Forward edges
+    \draw[edge] (n1) -- node[above left, font=\large] {$0{,}3$} (n2);
+    \draw[edge] (n1) -- node[below left, font=\large] {$0{,}6$} (n3);
+    \draw[edge] (n2) -- (n4);
+    \draw[edge] (n3) -- (n4);
+
+    % Feedback arc from n4 back to n1
+    \draw[edge] (n4) edge[bend right=75] (n1);
+\end{tikzpicture}
+\caption{Структурная схема разомкнутой сети массового обслуживания.}
+\label{fig:closed_network}
+\end{figure}
