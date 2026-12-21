@@ -1,0 +1,118 @@
+\section{Задание}
+
+\textbf{Цель работы} --- исследование свойств сетей массового обслуживания с однородным потоком заявок в среде имитационного моделирования GPSS при различных предположениях о параметрах структурно-функциональной организации и нагрузки в соответствии с \textit{формируемой исследователем (студентом) программой исследований}.
+
+Разработка имитационных моделей в среде GPSS и проведение модельных экспериментов с целью исследования зависимостей характеристик функционирования от параметров и выявления свойств замкнутых (ЗСеМО) и разомкнутых (РСеМО) сетей массового обслуживания, а также сравнительный анализ их эффективности.
+
+При представлении в отчете результатов исследований предпочтение следует отдавать графической форме в виде гистограмм и графиков, наглядно отображающих зависимости основных наиболее важных (с точки зрения исследователя) характеристик исследуемых систем от параметров (таких как загрузка, характер потока поступающих в РСеМО заявок, характер обслуживания заявок в узлах, количество приборов в узлах).
+
+\textbf{Примечание.} Представление результатов в виде таблиц носит только рекомендательный характер и может быть выполнено, если это необходимо для подтверждения сформулированных выводов.
+
+Вариант учебно-исследовательской работы, определённый преподавателем, указан в таблицах \ref{tab:task1}, \ref{tab:task2} и на рисунке \ref{fig:task}.
+
+В таблице \ref{tab:task1} в графе «Номер узла» указан номер узла, для которого при исследовании неэкспоненциальной СеМО экспоненциальный закон распределения длительности обслуживания заменяется на:
+\begin{itemize}
+\item Эрланг 2-го порядка;
+\item гиперэкспоненциальный с коэффициентом вариации 2.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Структурные параметры ЗСеМО.}
+\label{tab:task1}
+\begin{tblr}{
+  colspec = {Q[c,m] Q[c,m] Q[c,m] Q[c,m] Q[c,m] Q[c,m] Q[c,m] Q[c,m]},
+  hlines,
+  vlines,
+  row{1} = {font=\bfseries},
+  cell{1}{1} = {r=2}{c},
+  cell{1}{2} = {r=2}{c},
+  cell{1}{3} = {c=4}{c},
+  cell{1}{7} = {r=2}{c},
+  cell{1}{8} = {r=2}{c},
+  row{1-2} = {bg=gray!20},
+}
+Вариант & {Число\\узлов\\$n$} & {Количество приборов\\в узлах} & & & & {Номер\\узла} & {Тип\\модели\\\textit{(см. рис.)}} \\
+& & У1 & У2 & У3 & У4 & & \\
+11 & 4 & 2 & 1 & 2 & 1 & 2 & М2 \\
+\end{tblr}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Параметры узлов СеМО.}
+\label{tab:task2}
+\begin{tblr}{
+  colspec = {Q[c,m] Q[c,m] Q[c,m] Q[c,m] Q[c,m] Q[c,m] Q[c,m] Q[c,m]},
+  hlines,
+  vlines,
+  cell{1}{1} = {r=2}{c},
+  cell{1}{2} = {c=3}{c},
+  cell{1}{5} = {c=4}{c},
+  row{1-2} = {bg=gray!20, font=\bfseries},
+}
+  Вариант & Вероятности передач & & & {Средние длительности\\обслуживания, с} & & & \\
+  & $p_{10}$ & $p_{12}$ & $p_{13}$ & $b_1$ & $b_2$ & $b_3$ & $b_4$ \\
+  $1$ & $0.1$ & $0.3$ & $0.3$ & $1$ & $10$ & $4.5$ & $20$ \\
+\end{tblr}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  >=Stealth,
+  node/.style={
+    circle,
+    draw=black,
+    line width=1.4pt,
+    fill=gray!18,
+    minimum size=1.15cm,
+    font=\Large
+  },
+  port/.style={
+    circle,
+    draw=black,
+    line width=0.9pt,
+    fill=white,
+    inner sep=0pt,
+    minimum size=4.4pt
+  },
+  edge/.style={
+    draw=black,
+    line width=0.8pt,
+    ->
+  },
+  empty_edge/.style={
+    draw=black,
+    line width=0.8pt
+  },
+  node distance=2.2cm and 2.8cm
+]
+  % Nodes
+  \node[node] (n1) {1};
+  \node[node, above right=0.35cm and 1.8cm of n1] (n2) {2};
+  \node[node, below right=0.35cm and 1.8cm of n1] (n3) {3};
+  \node[node, below right=0.35cm and 1.8cm of n2] (n4) {4};
+
+  % Source port & label relative to n1
+  \node[port, left=0.95cm of n1] (zero_coord) {};
+  \node[font=\large, left=0.3cm of zero_coord] (zero) {«0»};
+
+  % Loop around n1 routed through zero_coord
+  \draw[empty_edge] (n1) edge[bend right=65] node[pos=0.35, above left, font=\large] {$p_{10}$} (zero_coord);
+  \draw[edge] (zero_coord) edge[bend right=65] (n1);
+
+  % Forward edges
+  \draw[edge] (n1) -- node[below right, font=\large] {$p_{12}$} (n2);
+  \draw[edge] (n1) -- (n3);
+  \draw[edge] (n2) -- (n4);
+  \draw[edge] (n3) -- (n4);
+
+  % Feedback arc from n4 back to n1
+  \draw[edge] (n4) edge[bend right=75] (n1);
+\end{tikzpicture}
+\caption{Структурная схема ЗСеМО \textit{(M2)}.}
+\label{fig:task}
+\end{figure}
+
+\textbf{Примечание:} значения вероятностей передач, отмеченных на рисунке \ref{fig:task}, выбираются из таблицы \ref{tab:task2}. Значения остальных вероятностей передач определяются из условия, что все представленные сетевые модели относятся к классу линейных СеМО, то есть сумма вероятностей должна быть равна 1.

@@ -1,0 +1,136 @@
+\subsection{Разработка имитационных моделей в среде GPSS}
+
+В данном разделе разрабатываются имитационные модели в среде GPSS для двух типов линейной сети массового обслуживания: замкнутая и разомкнутая.
+
+Поскольку в дальнейшем предполагается проведение сравнительного анализа характеристик функционирования этих моделей, в данной работе этот процесс будет автоматизирован при помощи скриптов на языке Python, которые будут генерировать исходные коды моделей в среде GPSS на основе параметров, указанных в варианте учебно-исследовательской работы. Для этого используется реализация GPSS в виде библиотеки \texttt{gpss.py}.\cite{gpss_py}
+
+Стоит отметить, что в варианте учебно-исследовательской работы для обеих сетей нужно обеспечить, чтобы второй узел сети имел неэкспоненциальное распределение длительности обслуживания заявок, в то время как остальные узлы должны иметь экспоненциальное распределение.
+
+Функция Python, которая генерирует исходный код модели сети массового обслуживания в среде GPSS, приведена в листинге~\ref{lst:network}. Она принимает на вход следующие параметры:
+\begin{itemize}
+    \item \texttt{network\_type} --- тип сети: \texttt{"closed"} для замкнутой сети и \texttt{"open"} для разомкнутой сети;
+    \item \texttt{measure\_time} --- время измерения характеристик функционирования сети;
+    \item \texttt{warmup} --- время прогрева сети перед началом измерений;
+    \item \texttt{service\_law} --- закон распределения длительности обслуживания заявок в узле 2: \texttt{"E"} для экспоненциального распределения, \texttt{"Er"} для эрланговского распределения, \texttt{"H2"} для гиперэкспоненциального распределения с коэффициентом вариации $CV=2$;
+    \item \texttt{capacities} --- словарь, где ключами являются номера узлов сети, а значениями --- количество приборов в соответствующих узлах;
+    \item \texttt{service\_means} --- словарь, где ключами являются номера узлов сети, а значениями --- средние длительности обслуживания заявок в соответствующих узлах в секундах;
+    \item \texttt{population} --- число заявок, циркулирующих в замкнутой сети (только для замкнутой сети);
+    \item \texttt{arrival\_rate} --- интенсивность потока заявок в разомкнутой сети (только для разомкнутой сети).
+\end{itemize}
+
+\begin{code}
+\caption{Функция генерации исходного кода модели сети массового обслуживания в среде GPSS.}
+\label{lst:network}
+\begin{minted}{python}
+def _build_network_program(
+    network_type,
+    measure_time,
+    warmup,
+    service_law,
+    capacities,
+    service_means,
+    population=None,
+    arrival_rate=None,
+):
+    if network_type not in ("closed", "open"):
+        raise ValueError("network_type must be 'closed' or 'open'")
+    if service_law not in NETWORK_SERVICE_LAWS:
+        raise ValueError(f"Unknown network service law: {service_law}")
+    if network_type == "closed" and (population is None or int(population) < 1):
+        raise ValueError("closed network population must be a positive integer")
+    if network_type == "open" and (arrival_rate is None or float(arrival_rate) <= 0):
+        raise ValueError("open network arrival_rate must be positive")
+
+    measure_ticks = max(1, int(round(float(measure_time) * SCALE)))
+    warmup_ticks = max(0, int(round(float(warmup) * SCALE)))
+    phase_start = max(1, warmup_ticks)
+    laws = {node: (service_law if node == "2" else "E") for node in capacities}
+    lines = [f"; {network_type} four-node network, node 2 service law {service_law}"]
+
+    if network_type == "open":
+        interarrival_mean = int(round(SCALE / float(arrival_rate or 0.0)))
+        _add_function(
+            lines, "Arrival", 20,
+            _quantile_points(interarrival_mean, "E"),
+        )
+
+    for node, capacity in capacities.items():
+        lines.append(f"ST{node} STORAGE {capacity}")
+        service_law_for_node = laws[node]
+        _add_function(
+            lines, f"Srv{node}", 550 + int(node),
+            _quantile_points(
+                int(round(service_means[node] * SCALE)),
+                service_law_for_node,
+            ),
+        )
+
+    if network_type == "closed":
+            lines.append(f"GENERATE 0,,,{int(population or 0)}")
+    else:
+        lines.extend([
+            "GENERATE FN$Arrival",
+            "SOURCE_COUNT QUEUE QIN",
+            "DEPART QIN",
+            "TRANSFER ,S1_ADMIT",
+        ])
+
+    for node in capacities:
+        lines.extend([
+            f"S{node}_ADMIT QUEUE Q{node}",
+            f"S{node}_ENTER ENTER ST{node},1",
+            f"DEPART Q{node}",
+            f"ADVANCE FN$Srv{node}",
+            f"LEAVE ST{node},1",
+        ])
+        if node == "1":
+            if network_type == "closed":
+                lines.extend([
+                    "THROUGHPUT_COUNT QUEUE QOUT",
+                    "DEPART QOUT",
+                ])
+            if network_type == "closed":
+                lines.append("N1_ROUTE TRANSFER .1,NEXT12,S1_ADMIT")
+            else:
+                lines.append("N1_ROUTE TRANSFER .1,NEXT12,DROP")
+            lines.extend([
+                "NEXT12 TRANSFER .3333333333,NEXT13,S2_ADMIT",
+                "NEXT13 TRANSFER .5,S4_ADMIT,S3_ADMIT",
+            ])
+        elif node in ("2", "3"):
+            lines.append("TRANSFER ,S4_ADMIT")
+        elif network_type == "closed":
+            lines.append("TRANSFER ,S1_ADMIT")
+        else:
+            lines.extend([
+                "OUTPUT_COUNT QUEUE QOUT",
+                "DEPART QOUT",
+                "TERMINATE 0",
+            ])
+
+    if network_type == "closed":
+        lines.extend([
+            "DROP TRANSFER ,S1_ADMIT",
+        ])
+    else:
+        lines.extend([
+            "DROP QUEUE QOUT",
+            "DEPART QOUT",
+            "TERMINATE 0",
+        ])
+
+    lines.extend([
+        f"WARMUP_TIMER GENERATE 0,,{phase_start},1",
+        "TERMINATE 1",
+        f"MEASURE_TIMER GENERATE 0,,{phase_start + measure_ticks},1",
+        "TERMINATE 1",
+        "START 1,NP",
+        "RESET",
+        "START 1,NP",
+        "END",
+    ])
+    return "\n".join(lines) + "\n"
+\end{minted}
+\end{code}
+
+Остальные детали реализации генерации исходного кода модели сети массового обслуживания в среде GPSS можно изучить в исходном коде к данной учебно-исследовательской работе, который выложен в репозитории и указан в источниках.\cite{github_repo}

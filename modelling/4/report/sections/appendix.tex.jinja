@@ -1,0 +1,13 @@
+\section{Варианты устранения узких мест в сетях}
+\label{app:debottlenecking_experiments}
+
+В данном разделе приведены результаты экспериментов по устранению узких мест в сетях. Для каждой конфигурации сети (У4,$b_4$) представлены графики, иллюстрирующие влияние различных параметров на производительность каждого узла.
+
+\BLOCK{ for experiment in debottlenecking_experiment_plots }
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=0.95\textwidth]{\VAR{ experiment.path }}
+    \caption{Анализ узких мест в сети при (У4,$b_4$)=$(\VAR{ experiment.node4_capacity },\VAR{ experiment.node4_service_mean })$}
+    \label{fig:debottlenecking_\VAR{ experiment.label }}
+\end{figure}
+\BLOCK{ endfor }
