@@ -494,136 +494,150 @@ module multiplier_pipelined (
 endmodule
 
 module sqrt_minor_stage0 (
-	input reg clk,
-	input bit stall_in,
-	output bit stall_out,
-	input reg valid_in,
-	input reg [15:0] x_in,
-	input reg [15:0] y_in,
-	output reg valid_out,
-	output reg [15:0] x_out,
-	output reg [15:0] y_out
+	input  logic        clk,
+	input  logic        rst_n,
+	input  logic        stall_in,      // downstream cannot accept (x_out, y_out, valid_out)
+	output logic        stall_out,     // this stage cannot accept (x_in, y_in, valid_in)
+	input  logic        valid_in,
+	input  logic [15:0] x_in,
+	input  logic [15:0] y_in,
+	output logic        valid_out,
+	output logic [15:0] x_out,
+	output logic [15:0] y_out
 );
-	reg [15:0] shifted_y;
-	assign shifted_y = y_in >> 1;
-	assign stall_out = stall_in;
+	// Can accept new input if output register is empty OR downstream accepts it this cycle.
+	wire accept_in = !valid_out || !stall_in;
+	assign stall_out = !accept_in;
 
 	always @(posedge clk) begin
-		if (!stall_in) begin
-			valid_out <= valid_in;
-			x_out <= x_in;
-			y_out <= shifted_y;
-		end else begin
+		if (!rst_n) begin
 			valid_out <= 1'b0;
+			x_out     <= 16'b0;
+			y_out     <= 16'b0;
+		end else if (accept_in) begin
+			valid_out <= valid_in;
+			x_out     <= x_in;
+			y_out     <= (y_in >> 1);
 		end
+		// When !accept_in (valid_out && stall_in): HOLD everything. No bubble injected.
 	end
 endmodule
 
 module sqrt_minor_stage1 #(
-	parameter reg [15:0] M_MASK = 16'h4000
+	parameter logic [15:0] M_MASK = 16'h4000
 ) (
-	input reg clk,
-	input bit stall_in,
-	output bit stall_out,
-	input reg valid_in,
-	input reg [15:0] x_in,
-	input reg [15:0] y_in,
-	output reg valid_out,
-	output reg [15:0] x_out,
-	output reg [15:0] y_out,
-	output bit start_sub,
-	input wire done_sub,
-	output reg [15:0] x_sub_arg,
-	output reg [15:0] b_sub_arg,
-	input reg [15:0] x_sub_res
+	input  logic        clk,
+	input  logic        rst_n,
+	input  logic        stall_in,      // downstream cannot accept (x_out, y_out, valid_out)
+	output logic        stall_out,     // this stage cannot accept new input
+	input  logic        valid_in,
+	input  logic [15:0] x_in,
+	input  logic [15:0] y_in,
+	output logic        valid_out,
+	output logic [15:0] x_out,
+	output logic [15:0] y_out,
+	output logic        start_sub,
+	input  logic        done_sub,
+	output logic [15:0] x_sub_arg,
+	output logic [15:0] b_sub_arg,
+	input  logic [15:0] x_sub_res
 );
-	typedef enum bit [1:0] {
-		WAIT_VALID,
+	typedef enum logic [1:0] {
+		IDLE,
 		SUB_WAIT,
-		OUTPUT
-	} sub_state_t;
+		HOLD_OUT
+	} state_t;
 
-	sub_state_t st, st_next;
-	reg [15:0] b_cand;
-	reg [15:0] b_hold;
-	reg [15:0] x_hold;
-	reg [15:0] y_hold;
-	reg need_sub;
+	state_t st, st_next;
+	logic [15:0] b_cand, b_hold, x_hold, y_hold;
+	logic need_sub;
+	logic out_can_accept;
 
-	assign b_cand = y_in | M_MASK;
-	assign need_sub = valid_in && (x_in >= b_cand);
-	assign stall_out = (st != WAIT_VALID);
+	assign b_cand         = y_in | M_MASK;
+	assign need_sub       = valid_in && (x_in >= b_cand);
+	assign out_can_accept = !valid_out || !stall_in;
 
-	always @(posedge clk) begin
-		st <= st_next;
-	end
+	// Can accept a new input only when IDLE and output buffer won't block the fast path.
+	assign stall_out = (st != IDLE) || (valid_out && stall_in);
 
-	always @* begin
-		st_next = st;
+	always_comb begin
+		st_next   = st;
 		start_sub = 1'b0;
 		x_sub_arg = x_hold;
 		b_sub_arg = -b_hold;
 
 		case (st)
-			WAIT_VALID: begin
-				if (valid_in) begin
-					if (need_sub) begin
-						start_sub = 1'b1;
-						st_next = SUB_WAIT;
-					end else begin
-						st_next = OUTPUT;
-					end
+			IDLE: begin
+				if (valid_in && out_can_accept && need_sub) begin
+					start_sub = 1'b1;
+					st_next   = SUB_WAIT;
 				end
 			end
 
 			SUB_WAIT: begin
 				start_sub = 1'b1;
 				if (done_sub) begin
-					st_next = OUTPUT;
+					st_next = stall_in ? HOLD_OUT : IDLE;
 				end
 			end
 
-			OUTPUT: begin
+			HOLD_OUT: begin
 				if (!stall_in) begin
-					st_next = WAIT_VALID;
+					st_next = IDLE;
 				end
 			end
 
-			default: begin
-				st_next = WAIT_VALID;
-			end
+			default: st_next = IDLE;
 		endcase
 	end
 
 	always @(posedge clk) begin
-		case (st)
-			WAIT_VALID: begin
-				if (valid_in) begin
-					x_hold <= x_in;
-					y_hold <= y_in;
-					b_hold <= b_cand;
-					if (!need_sub) begin
-						x_out <= x_in;
-						y_out <= y_in;
-						valid_out <= 1'b1;
+		if (!rst_n) begin
+			st        <= IDLE;
+			valid_out <= 1'b0;
+			x_out     <= 16'b0;
+			y_out     <= 16'b0;
+			x_hold    <= 16'b0;
+			y_hold    <= 16'b0;
+			b_hold    <= 16'b0;
+		end else begin
+			st <= st_next;
+
+			// Clear valid_out when downstream consumes it and no new result is produced.
+			if (valid_out && !stall_in) begin
+				valid_out <= 1'b0;
+			end
+
+			case (st)
+				IDLE: begin
+					if (valid_in && out_can_accept) begin
+						x_hold <= x_in;
+						y_hold <= y_in;
+						b_hold <= b_cand;
+						if (!need_sub) begin
+							x_out     <= x_in;
+							y_out     <= y_in;
+							valid_out <= 1'b1;
+						end
 					end
 				end
-			end
 
-			SUB_WAIT: begin
-				if (done_sub) begin
-					x_out <= x_sub_res;
-					y_out <= b_hold;
-					valid_out <= 1'b1;
+				SUB_WAIT: begin
+					if (done_sub) begin
+						// Only overwrite output if we aren't currently holding an unconsumed output.
+						if (out_can_accept) begin
+							x_out     <= x_sub_res;
+							y_out     <= b_hold;
+							valid_out <= 1'b1;
+						end
+					end
 				end
-			end
 
-			OUTPUT: begin
-				if (!stall_in) begin
-					valid_out <= 1'b0;
+				HOLD_OUT: begin
+					// Output registers stay frozen until !stall_in.
 				end
-			end
-		endcase
+			endcase
+		end
 	end
 endmodule
 
@@ -766,7 +780,10 @@ module square_root_pipelined (
 	input wire done_sub,
 	output reg [15:0] x_sub_arg,
 	output reg [15:0] b_sub_arg,
-	input reg [15:0] x_sub_res
+	input reg [15:0] x_sub_res,
+	
+	input wire stall_in,
+	output wire stall_out
 );
 	reg valid_bus [0:8];
 	reg [15:0] x_bus [0:8];
