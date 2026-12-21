@@ -8,7 +8,7 @@ from typing import Any, Dict
 
 from lib.report import ReportFiller
 
-CONTEXT_CACHE_VERSION = 4
+CONTEXT_CACHE_VERSION = 5
 
 def generate_context() -> Dict[str, Any]:
     context: Dict[str, Any] = {}
@@ -53,12 +53,6 @@ def generate_context() -> Dict[str, Any]:
         service_laws=cfg['network']['service_laws'],
         capacities=cfg['network']['capacities'],
         service_means=cfg['network']['service_means']
-    )
-
-    print("Building network experiment tables...")
-    context = ReportFiller.build_network_experiment_tables(
-        context,
-        context['network_experiment_results'],
     )
 
     return context
