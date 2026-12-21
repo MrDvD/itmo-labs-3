@@ -102,25 +102,11 @@
     \item \dots
 \end{itemize}
 
-\subsubsection{Локализация узкого места в сети}
+\subsubsection{Локализация и оптимизация узкого места в сети}
 
 Для локализации узкого места в сети были проведены эксперименты с различными значениями числа заявок $M$ для ЗСеМО и интенсивности поступления заявок $\lambda$ для РСеМО. По результатам экспериментов были построены графики зависимости загрузки каждого узла сети от числа заявок и интенсивности поступления заявок.
 
-На рисунках \ref{fig:closed_network_bottleneck} и \ref{fig:open_network_bottleneck} представлены графики зависимости загрузки узлов сети от числа заявок $M$ для ЗСеМО и интенсивности поступления заявок $\lambda$ для РСеМО соответственно.
-
-\begin{figure}
-    \centering
-    \includegraphics[width=0.8\textwidth]{pics/closed_network_node_utilization.pdf}
-    \caption{Поиск узкого места в ЗСеМО.}
-    \label{fig:closed_network_bottleneck}
-\end{figure}
-
-\begin{figure}
-    \centering
-    \includegraphics[width=0.8\textwidth]{pics/open_network_node_utilization.pdf}
-    \caption{Поиск узкого места в РСеМО.}
-    \label{fig:open_network_bottleneck}
-\end{figure}
+На рисунке \ref{fig:debottlenecking_k4=1_b4=20} в приложении \ref{app:debottlenecking_experiments} представлены графики зависимости загрузки узлов сети от числа заявок $M$ для ЗСеМО и интенсивности поступления заявок $\lambda$ для РСеМО соответственно.
 
 На основании полученных данных можно сделать следующие выводы:
 \begin{itemize}
@@ -128,25 +114,9 @@
     \item \dots
 \end{itemize}
 
-\subsubsection{Устранение узкого места в сети}
+Для улучшения производительности сети были проведены эксперименты с изменением параметров узла 4, таких как увеличение числа обслуживающих приборов или уменьшение среднего времени обслуживания.
 
-Для улучшения производительности сети были проведены эксперименты с изменением параметров узла с узким местом, таких как увеличение числа обслуживающих приборов или изменение среднего времени обслуживания.
-
-На рисунках \ref{fig:closed_network_bottleneck_fix} и \ref{fig:open_network_bottleneck_fix} представлены графики зависимости загрузки узлов сети после устранения узкого места для ЗСеМО и РСеМО соответственно.
-
-\begin{figure}
-    \centering
-    % \includegraphics[width=0.8\textwidth]{pics/closed_network_node_utilization.pdf}
-    \caption{Устранение узкого места в ЗСеМО.}
-    \label{fig:closed_network_bottleneck_fix}
-\end{figure}
-
-\begin{figure}
-    \centering
-    % \includegraphics[width=0.8\textwidth]{pics/open_network_node_utilization.pdf}
-    \caption{Устранение узкого места в РСеМО.}
-    \label{fig:open_network_bottleneck_fix}
-\end{figure}
+На остальных рисунках в приложении \ref{app:debottlenecking_experiments} представлены графики зависимости загрузки узлов сети после изменения параметров узкого места для ЗСеМО и РСеМО соответственно.
 
 На основании полученных данных можно сделать следующие выводы:
 \begin{itemize}

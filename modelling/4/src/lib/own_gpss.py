@@ -86,8 +86,6 @@ def _run_model(program, seed):
     return sim
 
 
-NETWORK_CAPACITIES = {"1": 2, "2": 1, "3": 2, "4": 1}
-NETWORK_SERVICE_MEANS = {"1": 1.0, "2": 10.0, "3": 4.5, "4": 20.0}
 NETWORK_ROUTING = {
     "p10": 0.1,
     "p12": 0.3,
@@ -103,6 +101,8 @@ def _build_network_program(
     measure_time,
     warmup,
     service_law,
+    capacities,
+    service_means,
     population=None,
     arrival_rate=None,
 ):
@@ -118,7 +118,7 @@ def _build_network_program(
     measure_ticks = max(1, int(round(float(measure_time) * SCALE)))
     warmup_ticks = max(0, int(round(float(warmup) * SCALE)))
     phase_start = max(1, warmup_ticks)
-    laws = {node: (service_law if node == "2" else "E") for node in NETWORK_CAPACITIES}
+    laws = {node: (service_law if node == "2" else "E") for node in capacities}
     lines = [f"; {network_type} four-node network, node 2 service law {service_law}"]
 
     if network_type == "open":
@@ -128,13 +128,13 @@ def _build_network_program(
             _quantile_points(interarrival_mean, "E"),
         )
 
-    for node, capacity in NETWORK_CAPACITIES.items():
+    for node, capacity in capacities.items():
         lines.append(f"ST{node} STORAGE {capacity}")
         service_law_for_node = laws[node]
         _add_function(
             lines, f"Srv{node}", 550 + int(node),
             _quantile_points(
-                int(round(NETWORK_SERVICE_MEANS[node] * SCALE)),
+                int(round(service_means[node] * SCALE)),
                 service_law_for_node,
             ),
         )
@@ -149,7 +149,7 @@ def _build_network_program(
             "TRANSFER ,S1_ADMIT",
         ])
 
-    for node in NETWORK_CAPACITIES:
+    for node in capacities:
         lines.extend([
             f"S{node}_ADMIT QUEUE Q{node}",
             f"S{node}_ENTER ENTER ST{node},1",
@@ -288,6 +288,8 @@ def _run_network_case(
     warmup,
     service_law,
     seed,
+    capacities,
+    service_means,
     population=None,
     arrival_rate=None,
 ):
@@ -298,6 +300,8 @@ def _run_network_case(
         service_law=service_law,
         population=population,
         arrival_rate=arrival_rate,
+        capacities=capacities,
+        service_means=service_means,
     )
     sim = _run_model(program, seed)
     metrics = _network_metrics_from_sim(
@@ -398,6 +402,8 @@ def run_network_experiments(
     warmup: float,
     replications,
     seed,
+    capacities,
+    service_means,
     service_laws=NETWORK_SERVICE_LAWS,
 ):
     populations = tuple(sorted({int(value) for value in population_values}))
@@ -409,8 +415,8 @@ def run_network_experiments(
         raise ValueError("measure_time must be positive and warmup nonnegative")
 
     critical_rate = min(
-        NETWORK_CAPACITIES[node] / (NETWORK_VISIT_RATIOS[node] * NETWORK_SERVICE_MEANS[node])
-        for node in NETWORK_CAPACITIES
+        capacities[node] / (NETWORK_VISIT_RATIOS[node] * service_means[node])
+        for node in capacities
     )
     rates = (
         tuple(sorted({float(value) for value in arrival_rates}))
@@ -439,8 +445,8 @@ def run_network_experiments(
             "closed_p10": "immediate return from node 1 to node 1 via node 0",
             "open_p10": "exit from node 1 to the sink",
             "single_successor_routes": "nodes 2 and 3 route to node 4; closed node 4 routes to node 1; open node 4 exits",
-            "service_means": dict(NETWORK_SERVICE_MEANS),
-            "server_counts": dict(NETWORK_CAPACITIES),
+            "service_means": dict(service_means),
+            "server_counts": dict(capacities),
             "node2_service_laws": {
                 "E": "exponential",
                 "Er": "Erlang-2",
@@ -451,16 +457,16 @@ def run_network_experiments(
         "theory": {
             "visit_ratios_per_external_arrival": dict(NETWORK_VISIT_RATIOS),
             "node_capacity_rates": {
-                node: NETWORK_CAPACITIES[node] / (
-                    NETWORK_VISIT_RATIOS[node] * NETWORK_SERVICE_MEANS[node]
+                node: capacities[node] / (
+                    NETWORK_VISIT_RATIOS[node] * service_means[node]
                 )
-                for node in NETWORK_CAPACITIES
+                for node in capacities
             },
             "critical_arrival_rate": critical_rate,
             "bottleneck_node": min(
-                NETWORK_CAPACITIES,
-                key=lambda node: NETWORK_CAPACITIES[node] / (
-                    NETWORK_VISIT_RATIOS[node] * NETWORK_SERVICE_MEANS[node]
+                capacities,
+                key=lambda node: capacities[node] / (
+                    NETWORK_VISIT_RATIOS[node] * service_means[node]
                 ),
             ),
         },
@@ -478,7 +484,7 @@ def run_network_experiments(
                 run_seed = int(seed) + run_index * 1000 + replication
                 runs.append(_run_network_case(
                     "closed", measure_time, warmup, law, run_seed,
-                    population=population,
+                    population=population, capacities=capacities, service_means=service_means
                 ))
             run_index += 1
             closed_points.append({
@@ -495,16 +501,16 @@ def run_network_experiments(
                 run_seed = int(seed) + run_index * 1000 + replication
                 runs.append(_run_network_case(
                     "open", measure_time, warmup, law, run_seed,
-                    arrival_rate=rate,
+                    capacities=capacities, service_means=service_means, arrival_rate=rate,
                 ))
             run_index += 1
             open_points.append({
                 "arrival_rate": rate,
                 "service_law_node2": law,
                 "theoretical_node_utilization": {
-                    node: rate * NETWORK_VISIT_RATIOS[node] * NETWORK_SERVICE_MEANS[node]
-                    / NETWORK_CAPACITIES[node]
-                    for node in NETWORK_CAPACITIES
+                    node: rate * NETWORK_VISIT_RATIOS[node] * service_means[node]
+                    / capacities[node]
+                    for node in capacities
                 },
                 "runs": runs,
                 "aggregate": _summarize_network_runs(runs),

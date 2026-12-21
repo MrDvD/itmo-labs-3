@@ -8,11 +8,12 @@ from typing import Any, Dict
 
 from lib.report import ReportFiller
 
-CONTEXT_CACHE_VERSION = 2
+CONTEXT_CACHE_VERSION = 4
 
 def generate_context() -> Dict[str, Any]:
     context: Dict[str, Any] = {}
 
+    print("Conducting network experiments...")
     context = ReportFiller.conduct_network_experiments(
         context,
         network_population_values=cfg['network']['population_values'],
@@ -23,8 +24,11 @@ def generate_context() -> Dict[str, Any]:
         network_replications=cfg['network']['replications'],
         seed=cfg['random_seed'],
         network_service_laws=cfg['network']['service_laws'],
+        capacities=cfg['network']['capacities'],
+        service_means=cfg['network']['service_means']
     )
 
+    print("Conducting comparison experiments...")
     context = ReportFiller.conduct_comparison_experiments(
         context,
         comparison_measure_time=cfg['network']['measure_time'],
@@ -32,8 +36,26 @@ def generate_context() -> Dict[str, Any]:
         comparison_replications=cfg['network']['replications'],
         seed=cfg['random_seed'],
         comparison_service_laws=cfg['network']['service_laws'],
+        capacities=cfg['network']['capacities'],
+        service_means=cfg['network']['service_means']
     )
 
+    print("Conducting debottlenecking experiments...")
+    context = ReportFiller.conduct_debottlenecking_experiments(
+        context,
+        population_values=cfg['network']['population_values'],
+        arrival_rates=cfg['network']['arrival_rates'],
+        arrival_rate_factors=cfg['network']['arrival_rate_factors'],
+        measure_time=cfg['network']['measure_time'],
+        warmup=cfg['network']['warmup'],
+        replications=3,
+        seed=cfg['random_seed'],
+        service_laws=cfg['network']['service_laws'],
+        capacities=cfg['network']['capacities'],
+        service_means=cfg['network']['service_means']
+    )
+
+    print("Building network experiment tables...")
     context = ReportFiller.build_network_experiment_tables(
         context,
         context['network_experiment_results'],
@@ -74,6 +96,11 @@ if __name__ == "__main__":
         )
         ReportFiller.plot_comparison_experiments(
             context['comparison_experiment_results'],
+            str(pics_dir)
+        )
+        context = ReportFiller.plot_debottlenecking_experiments(
+            context,
+            context['debottlenecking_experiment_results'],
             str(pics_dir)
         )
 

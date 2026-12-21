@@ -1,5 +1,7 @@
+from multiprocessing import context
+import os
 from pathlib import Path
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, List, Optional, Tuple
 from lib.own_gpss import run_network_experiments
 import matplotlib.pyplot as plt
 import numpy as np
@@ -13,6 +15,8 @@ class ReportFiller:
         comparison_replications: int,
         seed: int,
         comparison_service_laws: Tuple[str, ...],
+        capacities: Dict[str, int],
+        service_means: Dict[str, float]
     ) -> Dict[str, Any]:
         results = run_network_experiments(
             population_values=(5,),
@@ -23,6 +27,8 @@ class ReportFiller:
             replications=comparison_replications,
             seed=seed,
             service_laws=comparison_service_laws,
+            capacities=capacities,
+            service_means=service_means,
         )
 
         new_context = context.copy()
@@ -40,6 +46,8 @@ class ReportFiller:
         network_replications: int,
         seed: int,
         network_service_laws: Tuple[str, ...],
+        capacities: Dict[str, int],
+        service_means: Dict[str, float]
     ) -> Dict[str, Any]:
         results = run_network_experiments(
             population_values=network_population_values,
@@ -50,10 +58,95 @@ class ReportFiller:
             replications=network_replications,
             seed=seed,
             service_laws=network_service_laws,
+            capacities=capacities,
+            service_means=service_means,
         )
 
         new_context = context.copy()
         new_context["network_experiment_results"] = results
+        return new_context
+
+    @staticmethod
+    def conduct_debottlenecking_experiments(
+        context: Dict[str, Any],
+        population_values: Tuple[int, ...],
+        arrival_rates: Optional[Tuple[float, ...]],
+        arrival_rate_factors: Optional[Tuple[float, ...]],
+        measure_time: float,
+        warmup: float,
+        replications: int,
+        seed: int,
+        service_laws: Tuple[str, ...],
+        capacities: Dict[str, int],
+        service_means: Dict[str, float],
+        node4_capacities: Optional[Tuple[int, ...]] = None,
+        node4_service_means: Optional[Tuple[float, ...]] = None,
+    ) -> Dict[str, Any]:
+        base_cap_4 = int(capacities["4"])
+        base_mean_4 = float(service_means["4"])
+
+        cap_4_values = (
+            tuple(dict.fromkeys(int(v) for v in node4_capacities))
+            if node4_capacities is not None
+            else (base_cap_4, base_cap_4 + 1, base_cap_4 + 2)
+        )
+        mean_4_values = (
+            tuple(dict.fromkeys(float(v) for v in node4_service_means))
+            if node4_service_means is not None
+            else (base_mean_4, base_mean_4 * 0.75, base_mean_4 * 0.5)
+        )
+
+        scenarios: Dict[str, Dict[str, Any]] = {}
+        scenario_records = []
+        run_counter = 0
+
+        for cap_4 in cap_4_values:
+            for mean_4 in mean_4_values:
+                trial_capacities = dict(capacities)
+                trial_capacities["4"] = cap_4
+
+                trial_service_means = dict(service_means)
+                trial_service_means["4"] = mean_4
+
+                scenario_key = f"k4={cap_4}_b4={mean_4:g}"
+                results = run_network_experiments(
+                    population_values=population_values,
+                    arrival_rates=arrival_rates,
+                    arrival_rate_factors=arrival_rate_factors,
+                    measure_time=measure_time,
+                    warmup=warmup,
+                    replications=replications,
+                    seed=seed + run_counter * 100_000,
+                    service_laws=service_laws,
+                    capacities=trial_capacities,
+                    service_means=trial_service_means,
+                )
+                run_counter += 1
+
+                entry = {
+                    "label": scenario_key,
+                    "node4_capacity": cap_4,
+                    "node4_service_mean": mean_4,
+                    "capacities": trial_capacities,
+                    "service_means": trial_service_means,
+                    "results": results,
+                }
+                scenarios[scenario_key] = entry
+                scenario_records.append(entry)
+
+        new_context = context.copy()
+        new_context["debottlenecking_experiment_results"] = {
+            "baseline": {
+                "capacities": dict(capacities),
+                "service_means": dict(service_means),
+            },
+            "grid": {
+                "node4_capacities": list(cap_4_values),
+                "node4_service_means": list(mean_4_values),
+            },
+            "scenarios": scenarios,
+            "records": scenario_records,
+        }
         return new_context
 
     @staticmethod
@@ -371,3 +464,122 @@ class ReportFiller:
         path = out_dir / "comparison_metrics.pdf"
         fig.savefig(str(path), format="pdf")
         plt.close(fig)
+
+    @staticmethod
+    def plot_debottlenecking_experiments(
+        context: Dict[str, Any],
+        debottlenecking_experiment_results: Dict[str, Any],
+        pics_dir: str,
+    ) -> Dict[str, Any]:
+        out_dir = Path(pics_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        colors = {"E": "#176b5b", "Er": "#c05a32", "H2": "#3267a8"}
+
+        records = debottlenecking_experiment_results.get("records")
+        if records is None:
+            scenarios = debottlenecking_experiment_results.get("scenarios", {})
+            records = list(scenarios.values())
+
+        outputs: List[Dict[str, Any]] = []
+
+        for idx, record in enumerate(records):
+            cap_4 = record.get("node4_capacity")
+            mean_4 = record.get("node4_service_mean")
+            label = record.get("label") or f"k4={cap_4}_b4={mean_4}"
+            results = record["results"]
+
+            closed_by_law = results.get("closed", {})
+            open_by_law = results.get("open", {})
+
+            all_pop = [
+                point["population"]
+                for points in closed_by_law.values()
+                for point in points
+            ]
+            all_rates = [
+                point["arrival_rate"]
+                for points in open_by_law.values()
+                for point in points
+            ]
+
+            closed_ticks, closed_pos = ReportFiller._ordinal_x(all_pop)
+            open_ticks, open_pos = ReportFiller._ordinal_x(all_rates)
+
+            fig, axes = plt.subplots(4, 2, figsize=(12, 14), sharex=False)
+
+            for row, node in enumerate(("1", "2", "3", "4")):
+                ax_closed = axes[row, 0]
+                for law, points in closed_by_law.items():
+                    xs = [closed_pos[float(point["population"])] for point in points]
+                    stats = [
+                        point["aggregate"]["node_stats"][node]["avg_utilization"]
+                        for point in points
+                    ]
+                    ax_closed.errorbar(
+                        xs,
+                        [item["mean"] for item in stats],
+                        yerr=[item["ci95"] for item in stats],
+                        marker="o",
+                        capsize=2,
+                        color=colors.get(law),
+                        label=law,
+                    )
+                ax_closed.axhline(1.0, color="#8d3f32", linestyle=":")
+                ax_closed.set_title(f"ЗСеМО — Узел {node}")
+                ax_closed.set_ylabel("Загрузка $\\rho$")
+                ax_closed.grid(True, linestyle="--", alpha=0.35)
+                ReportFiller._apply_ordinal_xticks(ax_closed, closed_ticks)
+                if row == len(axes) - 1:
+                    ax_closed.set_xlabel("Число заявок $M$")
+                if row == 0:
+                    ax_closed.legend()
+
+                ax_open = axes[row, 1]
+                for law, points in open_by_law.items():
+                    xs = [open_pos[float(point["arrival_rate"])] for point in points]
+                    stats = [
+                        point["aggregate"]["node_stats"][node]["avg_utilization"]
+                        for point in points
+                    ]
+                    ax_open.errorbar(
+                        xs,
+                        [item["mean"] for item in stats],
+                        yerr=[item["ci95"] for item in stats],
+                        marker="o",
+                        capsize=2,
+                        color=colors.get(law),
+                        label=law,
+                    )
+                ax_open.axhline(1.0, color="#8d3f32", linestyle=":")
+                ax_open.set_title(f"РСеМО — Узел {node}")
+                ax_open.set_ylabel("Загрузка $\\rho$")
+                ax_open.grid(True, linestyle="--", alpha=0.35)
+                ReportFiller._apply_ordinal_xticks(ax_open, open_ticks)
+                if row == len(axes) - 1:
+                    ax_open.set_xlabel("Интенсивность $\\lambda$, 1/с")
+                if row == 0:
+                    ax_open.legend()
+
+            fig.tight_layout()
+            safe_label = "".join(
+                ch if ch.isalnum() or ch in ("-", "_", "=", ".") else "_"
+                for ch in str(label)
+            )
+            path = out_dir / f"debottlenecking_{idx}_{safe_label}_node_utilization.pdf"
+            fig.savefig(str(path), format="pdf")
+            plt.close(fig)
+
+            outputs.append(
+                {
+                    "path": str(os.path.relpath(path, start='report')),
+                    "label": label,
+                    "node4_capacity": cap_4,
+                    "node4_service_mean": mean_4,
+                    "capacities": dict(record.get("capacities", {})),
+                    "service_means": dict(record.get("service_means", {})),
+                }
+            )
+
+        new_context = context.copy()
+        new_context["debottlenecking_experiment_plots"] = outputs
+        return new_context
