@@ -390,16 +390,15 @@ def _estimate_critical_population(points, relative_tolerance=0.03, tail_points=3
 
 
 def run_network_experiments(
-    population_values=(1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50),
-    arrival_rates=None,
-    arrival_rate_factors=(0.25, 0.5, 0.75, 0.9, 0.98, 1.0, 1.02, 1.1, 1.25),
-    measure_time: float = 20000.0,
-    warmup: float = 2000.0,
-    replications=5,
-    seed=475878,
+    population_values,
+    arrival_rates,
+    arrival_rate_factors,
+    measure_time: float,
+    warmup: float,
+    replications,
+    seed,
     service_laws=NETWORK_SERVICE_LAWS,
 ):
-    """Run population and input-rate sweeps for the four-node closed/open network."""
     populations = tuple(sorted({int(value) for value in population_values}))
     if not populations or populations[0] < 1:
         raise ValueError("population_values must contain positive integers")

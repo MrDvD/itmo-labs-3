@@ -11,7 +11,17 @@ from lib.report import ReportFiller
 def generate_context() -> Dict[str, Any]:
     context: Dict[str, Any] = {}
 
-    context = ReportFiller.build_network_experiment_tables(context)
+    context = ReportFiller.build_network_experiment_tables(
+        context,
+        network_population_values=cfg['network']['population_values'],
+        network_arrival_rates=cfg['network']['arrival_rates'],
+        network_arrival_rate_factors=cfg['network']['arrival_rate_factors'],
+        network_measure_time=cfg['network']['measure_time'],
+        network_warmup=cfg['network']['warmup'],
+        network_replications=cfg['network']['replications'],
+        seed=cfg['random_seed'],
+        network_service_laws=cfg['network']['service_laws'],
+    )
 
     return context
 

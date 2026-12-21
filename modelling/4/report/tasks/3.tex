@@ -20,34 +20,136 @@
 
 \subsubsection{Влияние числа заявок на производительность ЗСеМО}
 
-\begin{figure}[H]
+Для исследования влияния числа заявок на производительность ЗСеМО были проведены эксперименты с различными значениями числа заявок $M$. По результатам экспериментов были построены графики зависимости производительности системы от числа заявок.
+
+На рисунке \ref{fig:closed_network_performance} представлена зависимость производительности ЗСеМО от числа заявок $M$ с использованием различных распределений длительности обслуживания.
+
+\begin{figure}
     \centering
     \includegraphics[width=0.8\textwidth]{pics/closed_network_throughput.pdf}
     \caption{Влияние числа заявок на производительность ЗСеМО.}
     \label{fig:closed_network_performance}
 \end{figure}
 
+В результате можно сделать следующие выводы:
+\begin{itemize}
+    \item здесь определить критическое число заявок $M^\ast$\dots
+    \item анализ влияния неэкспоненциальных распределений\dots
+    \item \dots
+\end{itemize}
+
 \subsubsection{Влияние интенсивности поступления заявок на производительность РСеМО}
 
-\begin{figure}[H]
+Для исследования влияния интенсивности поступления заявок на производительность РСеМО были проведены эксперименты с различными значениями интенсивности поступления заявок $\lambda$. По результатам экспериментов были построены графики зависимости производительности системы от интенсивности поступления заявок.
+
+На рисунке \ref{fig:open_network_performance} представлена зависимость производительности РСеМО от интенсивности поступления заявок $\lambda$ с использованием различных распределений длительности обслуживания.
+
+\begin{figure}
     \centering
     \includegraphics[width=0.8\textwidth]{pics/open_network_throughput.pdf}
     \caption{Влияние интенсивности поступления заявок на производительность РСеМО.}
     \label{fig:open_network_performance}
 \end{figure}
 
+В результате можно сделать следующие выводы:
+\begin{itemize}
+    \item анализ влияния неэкспоненциальных распределений\dots
+    \item \dots
+\end{itemize}
+
+\subsubsection{Сравнение характеристик функционирования ЗСеМО и РСеМО}
+
+В этом разделе будет проведено сравнение характеристик функционирования ЗСеМО и РСеМО при условии, что интенсивность поступления заявок $\lambda$ в РСеМО равна производительности ЗСеМО:
+\[
+    \lambda = \Lambda_{\text{з}}(M) &\xrightarrow{M \to M^\ast} \min_{i = \overline{1, 4}} \frac{K_i}{e_i b_i},
+\]
+где:
+\begin{itemize}
+    \item $\lambda$ --- интенсивность внешнего поступления заявок в РСеМО;
+    \item $\Lambda_{\text{з}}(M)$ --- теоретическая производительность ЗСеМО при числе заявок $M$;
+    \item $K_i$ --- число обслуживающих приборов в $i$-м узле;
+    \item $b_i$ --- среднее время обслуживания одной заявки в $i$-м узле;
+    \item $e_i$ --- коэффициент передачи, который определяется из системы \eqref{eq:closed_network_flow_balance}.
+\end{itemize}
+
+Для нашего варианта предельные пропускные способности узлов составляют:
+\[
+    \begin{aligned}
+        \frac{K_1}{e_1 b_1} &= 2{,}00\text{ с}^{-1}, &
+        \frac{K_2}{e_2 b_2} &= \frac{1}{3} \approx 0{,}33\text{ с}^{-1}, \\
+        \frac{K_3}{e_3 b_3} &= \frac{20}{27} \approx 0{,}74\text{ с}^{-1}, &
+        \frac{K_4}{e_4 b_4} &= \frac{1}{18} \approx 0{,}06\text{ с}^{-1}.
+    \end{aligned}
+\]
+
+Узким местом обеих сетей является узел~4, поэтому расчётный порог равен:
+\[
+    \lambda = \lambda^* &= \frac{K_4}{e_4 b_4} = \frac{1}{0{,}9 \cdot 20} \approx 0{,}06\text{ с}^{-1}.
+\]
+
+На рисунке \ref{fig:comparison} представлены сравнительные графики характеристик функционирования ЗСеМО и РСеМО при различных распределениях длительности обслуживания.
+
+\begin{figure}
+    \centering
+    % \includegraphics[width=0.8\textwidth]{pics/comparison.pdf}
+    \caption{Сравнение характеристик функционирования ЗСеМО и РСеМО.}
+    \label{fig:comparison}
+\end{figure}
+
+На основании полученных данных можно сделать следующие выводы:
+\begin{itemize}
+    \item анализ влияния неэкспоненциальных распределений\dots
+    \item \dots
+\end{itemize}
+
 \subsubsection{Локализация узкого места в сети}
 
-\begin{figure}[H]
+Для локализации узкого места в сети были проведены эксперименты с различными значениями числа заявок $M$ для ЗСеМО и интенсивности поступления заявок $\lambda$ для РСеМО. По результатам экспериментов были построены графики зависимости загрузки каждого узла сети от числа заявок и интенсивности поступления заявок.
+
+На рисунках \ref{fig:closed_network_bottleneck} и \ref{fig:open_network_bottleneck} представлены графики зависимости загрузки узлов сети от числа заявок $M$ для ЗСеМО и интенсивности поступления заявок $\lambda$ для РСеМО соответственно.
+
+\begin{figure}
     \centering
-    % \includegraphics[width=0.8\textwidth]{pics/closed_network_node_utilization.pdf}
+    \includegraphics[width=0.8\textwidth]{pics/closed_network_node_utilization.pdf}
     \caption{Поиск узкого места в ЗСеМО.}
     \label{fig:closed_network_bottleneck}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}
     \centering
     \includegraphics[width=0.8\textwidth]{pics/open_network_node_utilization.pdf}
     \caption{Поиск узкого места в РСеМО.}
     \label{fig:open_network_bottleneck}
 \end{figure}
+
+На основании полученных данных можно сделать следующие выводы:
+\begin{itemize}
+    \item анализ влияния неэкспоненциальных распределений\dots
+    \item \dots
+\end{itemize}
+
+\subsubsection{Устранение узкого места в сети}
+
+Для улучшения производительности сети были проведены эксперименты с изменением параметров узла с узким местом, таких как увеличение числа обслуживающих приборов или изменение среднего времени обслуживания.
+
+На рисунках \ref{fig:closed_network_bottleneck_fix} и \ref{fig:open_network_bottleneck_fix} представлены графики зависимости загрузки узлов сети после устранения узкого места для ЗСеМО и РСеМО соответственно.
+
+\begin{figure}
+    \centering
+    % \includegraphics[width=0.8\textwidth]{pics/closed_network_node_utilization.pdf}
+    \caption{Устранение узкого места в ЗСеМО.}
+    \label{fig:closed_network_bottleneck_fix}
+\end{figure}
+
+\begin{figure}
+    \centering
+    % \includegraphics[width=0.8\textwidth]{pics/open_network_node_utilization.pdf}
+    \caption{Устранение узкого места в РСеМО.}
+    \label{fig:open_network_bottleneck_fix}
+\end{figure}
+
+На основании полученных данных можно сделать следующие выводы:
+\begin{itemize}
+    \item анализ влияния неэкспоненциальных распределений\dots
+    \item \dots
+\end{itemize}

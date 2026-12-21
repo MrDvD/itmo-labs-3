@@ -25,9 +25,10 @@
     \]
     \item вероятности передачи заявок между узлами: см. рисунок~\ref{fig:closed_network} \textit{(для линейной СеМО сумма вероятностей исходящих переходов из каждого узла равна $1$)};
     \item коэффициенты передачи $e_i$ определяются из системы уравнений баланса потоков:
-    \[
+    \begin{equation}
+      \label{eq:closed_network_flow_balance}
         e_j = \sum_{i=1}^{n} e_i p_{ij}, \quad j = 1,\dots,n,
-    \]
+    \end{equation}
     с нормировкой $e_1 = 1$.
 \end{itemize}
 
