@@ -217,14 +217,15 @@ def _network_metrics_from_sim(sim, network_type, population=None):
     total_waiting_entries = 0
 
     for node, storage in sim.storages.items():
+        node_id = node.removeprefix("ST")
         busy_ticks = storage.utilization + (sim.time - storage.last_change) * storage.content
-        queue = sim.queues[f"Q{node}"]
+        queue = sim.queues[f"Q{node_id}"]
         queue_ticks = queue.utilization + (sim.time - queue.last_change) * queue.content
         total_service_ticks += busy_ticks
         total_service_entries += storage.entries
         total_waiting_ticks += queue_ticks
         total_waiting_entries += queue.entries
-        nodes[node.removeprefix("ST")] = {
+        nodes[node_id] = {
             "capacity": int(storage.capacity),
             "entries": int(storage.entries),
             "avg_utilization": busy_ticks / (elapsed_ticks * storage.capacity),

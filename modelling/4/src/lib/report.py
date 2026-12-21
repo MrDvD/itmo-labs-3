@@ -6,7 +6,31 @@ import numpy as np
 
 class ReportFiller:
     @staticmethod
-    def build_network_experiment_tables(
+    def conduct_comparison_experiments(
+        context: Dict[str, Any],
+        comparison_measure_time: float,
+        comparison_warmup: float,
+        comparison_replications: int,
+        seed: int,
+        comparison_service_laws: Tuple[str, ...],
+    ) -> Dict[str, Any]:
+        results = run_network_experiments(
+            population_values=(5,),
+            arrival_rates=None,
+            arrival_rate_factors=(1.0,),
+            measure_time=comparison_measure_time,
+            warmup=comparison_warmup,
+            replications=comparison_replications,
+            seed=seed,
+            service_laws=comparison_service_laws,
+        )
+
+        new_context = context.copy()
+        new_context["comparison_experiment_results"] = results
+        return new_context
+
+    @staticmethod
+    def conduct_network_experiments(
         context: Dict[str, Any],
         network_population_values: Tuple[int, ...],
         network_arrival_rates: Tuple[float, ...],
@@ -17,7 +41,6 @@ class ReportFiller:
         seed: int,
         network_service_laws: Tuple[str, ...],
     ) -> Dict[str, Any]:
-        """Run the four-node study and prepare appendix and plotting data."""
         results = run_network_experiments(
             population_values=network_population_values,
             arrival_rates=network_arrival_rates,
@@ -29,8 +52,17 @@ class ReportFiller:
             service_laws=network_service_laws,
         )
 
+        new_context = context.copy()
+        new_context["network_experiment_results"] = results
+        return new_context
+
+    @staticmethod
+    def build_network_experiment_tables(
+        context: Dict[str, Any],
+        network_experiment_results: Dict[str, Any],
+    ) -> Dict[str, Any]:
         closed_rows = []
-        for law, points in results["closed"].items():
+        for law, points in network_experiment_results["closed"].items():
             for point in points:
                 aggregate = point["aggregate"]
                 node_utilization = {
@@ -53,7 +85,7 @@ class ReportFiller:
                 })
 
         open_rows = []
-        for law, points in results["open"].items():
+        for law, points in network_experiment_results["open"].items():
             for point in points:
                 aggregate = point["aggregate"]
                 node_utilization = {
@@ -120,16 +152,15 @@ class ReportFiller:
                 f"{law}: $M^*={threshold['critical_population']['population'] if threshold['critical_population'] else 'не определено'}$, "
                 f"$\\lambda^*_{{теор}}={threshold['theoretical_critical_arrival_rate']:.5f}$, "
                 f"узел {threshold['bottleneck_node']}"
-                for law, threshold in results["thresholds"].items()
+                for law, threshold in network_experiment_results["thresholds"].items()
             ) + ".",
         ])
 
         new_context = context.copy()
-        new_context["network_experiment_results"] = results
         new_context["network_experiment_tables"] = {
             "closed": closed_rows,
             "open": open_rows,
-            "thresholds": results["thresholds"],
+            "thresholds": network_experiment_results["thresholds"],
         }
         new_context["network_experiment_appendix"] = appendix
         return new_context
@@ -154,34 +185,28 @@ class ReportFiller:
 
     @staticmethod
     def plot_network_experiments(
-        context: Dict[str, Any],
+        network_experiment_results: Dict[str, Any],
         pics_dir: str,
-    ) -> Dict[str, str]:
-        results = context.get("network_experiment_results")
-        if not results:
-            raise ValueError("context['network_experiment_results'] is empty or missing")
-
+    ):
         out_dir = Path(pics_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        saved_paths: Dict[str, str] = {}
         colors = {"E": "#176b5b", "Er": "#c05a32", "H2": "#3267a8"}
 
-        # 1. Closed network throughput
         all_pop = [
             point["population"]
-            for points in results["closed"].values()
+            for points in network_experiment_results["closed"].values()
             for point in points
         ]
         closed_ticks, closed_pos = ReportFiller._ordinal_x(all_pop)
 
         fig, ax = plt.subplots(figsize=(7.5, 4.5))
-        for law, points in results["closed"].items():
+        for law, points in network_experiment_results["closed"].items():
             xs = [closed_pos[float(point["population"])] for point in points]
             means = [point["aggregate"]["throughput"]["mean"] for point in points]
             errors = [point["aggregate"]["throughput"]["ci95"] for point in points]
             ax.errorbar(xs, means, yerr=errors, marker="o", capsize=3, color=colors.get(law), label=law)
         ax.axhline(
-            results["theory"]["critical_arrival_rate"],
+            network_experiment_results["theory"]["critical_arrival_rate"],
             color="#555555", linestyle="--", label="Теоретическая пропускная способность",
         )
         ax.set(xlabel="Число заявок $M$", ylabel="Производительность $X$, 1/с")
@@ -192,27 +217,25 @@ class ReportFiller:
         path = out_dir / "closed_network_throughput.pdf"
         fig.savefig(str(path), format="pdf")
         plt.close(fig)
-        saved_paths["closed_throughput"] = str(path)
 
-        # 2. Open network throughput
         all_rates = [
             point["arrival_rate"]
-            for points in results["open"].values()
+            for points in network_experiment_results["open"].values()
             for point in points
         ]
         open_ticks, open_pos = ReportFiller._ordinal_x(all_rates)
         open_grid = np.arange(len(open_ticks), dtype=float)
 
         fig, ax = plt.subplots(figsize=(7.5, 4.5))
-        for law, points in results["open"].items():
+        for law, points in network_experiment_results["open"].items():
             xs = [open_pos[float(point["arrival_rate"])] for point in points]
             means = [point["aggregate"]["throughput"]["mean"] for point in points]
             errors = [point["aggregate"]["throughput"]["ci95"] for point in points]
             ax.errorbar(xs, means, yerr=errors, marker="o", capsize=3, color=colors.get(law), label=law)
-        rates = np.asarray(results["config"]["arrival_rates"], dtype=float)
+        rates = np.asarray(network_experiment_results["config"]["arrival_rates"], dtype=float)
         rate_positions = np.interp(rates, open_ticks, open_grid)
         ax.plot(rate_positions, rates, color="#555555", linestyle="--", label="$X=\\lambda$")
-        crit = float(results["theory"]["critical_arrival_rate"])
+        crit = float(network_experiment_results["theory"]["critical_arrival_rate"])
         crit_pos = float(np.interp(crit, open_ticks, open_grid))
         ax.axvline(
             crit_pos,
@@ -226,12 +249,10 @@ class ReportFiller:
         path = out_dir / "open_network_throughput.pdf"
         fig.savefig(str(path), format="pdf")
         plt.close(fig)
-        saved_paths["open_throughput"] = str(path)
 
-        # 3. Open network node utilization
         fig, axes = plt.subplots(2, 2, figsize=(10, 7), sharex=True)
         for node, ax in zip(("1", "2", "3", "4"), axes.flat):
-            for law, points in results["open"].items():
+            for law, points in network_experiment_results["open"].items():
                 xs = [open_pos[float(point["arrival_rate"])] for point in points]
                 stats = [point["aggregate"]["node_stats"][node]["avg_utilization"] for point in points]
                 ax.errorbar(
@@ -255,12 +276,10 @@ class ReportFiller:
         path = out_dir / "open_network_node_utilization.pdf"
         fig.savefig(str(path), format="pdf")
         plt.close(fig)
-        saved_paths["open_node_utilization"] = str(path)
 
-        # 4. Closed network node utilization
         fig, axes = plt.subplots(2, 2, figsize=(10, 7), sharex=True)
         for node, ax in zip(("1", "2", "3", "4"), axes.flat):
-            for law, points in results["closed"].items():
+            for law, points in network_experiment_results["closed"].items():
                 xs = [closed_pos[float(point["population"])] for point in points]
                 stats = [point["aggregate"]["node_stats"][node]["avg_utilization"] for point in points]
                 ax.errorbar(
@@ -284,6 +303,71 @@ class ReportFiller:
         path = out_dir / "closed_network_node_utilization.pdf"
         fig.savefig(str(path), format="pdf")
         plt.close(fig)
-        saved_paths["closed_node_utilization"] = str(path)
 
-        return saved_paths
+    @staticmethod
+    def plot_comparison_experiments(
+        comparison_experiment_results: Dict[str, Any],
+        pics_dir: str,
+    ):
+        out_dir = Path(pics_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        closed_data = comparison_experiment_results["closed"]
+        open_data = comparison_experiment_results["open"]
+        laws = [law for law in closed_data if law in open_data]
+        if not laws:
+            return
+
+        metrics = [
+            ("avg_number_in_queue", "Длина очереди"),
+            ("avg_number_in_system", "Число заявок"),
+            ("avg_waiting_time", "Время ожидания, с"),
+            ("avg_response_time", "Время пребывания, с"),
+            ("throughput", "Производительность, 1/с"),
+        ]
+
+        x = np.arange(len(laws), dtype=float)
+        width = 0.36
+
+        fig, axes = plt.subplots(2, 3, figsize=(13.5, 7.6))
+        flat_axes = list(axes.flat)
+
+        for ax, (metric_key, title) in zip(flat_axes, metrics):
+            closed_means = [closed_data[law][0]["aggregate"][metric_key]["mean"] for law in laws]
+            closed_ci = [closed_data[law][0]["aggregate"][metric_key].get("ci95", 0.0) for law in laws]
+            open_means = [open_data[law][0]["aggregate"][metric_key]["mean"] for law in laws]
+            open_ci = [open_data[law][0]["aggregate"][metric_key].get("ci95", 0.0) for law in laws]
+
+            ax.bar(
+                x - width / 2,
+                closed_means,
+                width,
+                yerr=closed_ci,
+                capsize=3,
+                color="#176b5b",
+                label="ЗСеМО",
+            )
+            ax.bar(
+                x + width / 2,
+                open_means,
+                width,
+                yerr=open_ci,
+                capsize=3,
+                color="#c05a32",
+                label="РСеМО",
+            )
+            ax.set_title(title)
+            ax.set_xticks(x)
+            ax.set_xticklabels(laws)
+            ax.grid(True, axis="y", linestyle="--", alpha=0.35)
+
+        # Hide unused 6th slot and place a shared legend there
+        unused_ax = flat_axes[len(metrics)]
+        unused_ax.axis("off")
+        handles, labels = flat_axes[0].get_legend_handles_labels()
+        unused_ax.legend(handles, labels, loc="center", frameon=True, fontsize=11)
+
+        fig.tight_layout()
+        path = out_dir / "comparison_metrics.pdf"
+        fig.savefig(str(path), format="pdf")
+        plt.close(fig)

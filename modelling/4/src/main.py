@@ -8,10 +8,12 @@ from typing import Any, Dict
 
 from lib.report import ReportFiller
 
+CONTEXT_CACHE_VERSION = 2
+
 def generate_context() -> Dict[str, Any]:
     context: Dict[str, Any] = {}
 
-    context = ReportFiller.build_network_experiment_tables(
+    context = ReportFiller.conduct_network_experiments(
         context,
         network_population_values=cfg['network']['population_values'],
         network_arrival_rates=cfg['network']['arrival_rates'],
@@ -21,6 +23,20 @@ def generate_context() -> Dict[str, Any]:
         network_replications=cfg['network']['replications'],
         seed=cfg['random_seed'],
         network_service_laws=cfg['network']['service_laws'],
+    )
+
+    context = ReportFiller.conduct_comparison_experiments(
+        context,
+        comparison_measure_time=cfg['network']['measure_time'],
+        comparison_warmup=cfg['network']['warmup'],
+        comparison_replications=cfg['network']['replications'],
+        seed=cfg['random_seed'],
+        comparison_service_laws=cfg['network']['service_laws'],
+    )
+
+    context = ReportFiller.build_network_experiment_tables(
+        context,
+        context['network_experiment_results'],
     )
 
     return context
@@ -37,15 +53,29 @@ if __name__ == "__main__":
             os.makedirs('temp')
         if os.path.exists('temp/context_cache.json'):
             with open('temp/context_cache.json', 'r') as f:
-                context = json.load(f)
+                cached = json.load(f)
+            if cached.get('version') == CONTEXT_CACHE_VERSION:
+                context = cached.get('context')
 
     if context is None:
         context = generate_context()
         with open('temp/context_cache.json', 'w') as f:
-            json.dump(context, f, indent=2, ensure_ascii=False)
+            json.dump(
+                {'version': CONTEXT_CACHE_VERSION, 'context': context},
+                f,
+                indent=2,
+                ensure_ascii=False,
+            )
 
     if cfg['generate_plots']:
-        ReportFiller.plot_network_experiments(context, str(pics_dir))
+        ReportFiller.plot_network_experiments(
+            context['network_experiment_results'],
+            str(pics_dir)
+        )
+        ReportFiller.plot_comparison_experiments(
+            context['comparison_experiment_results'],
+            str(pics_dir)
+        )
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()
