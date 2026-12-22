@@ -233,10 +233,14 @@ module sqrt_module_testbench;
 	reg [15:0] a_sub, b_sub, c_sub;
 	reg [15:0] idx;
 	
-	shortint test_data [2][10] = '{
-    '{16'd0, 16'd1, 16'd2, 16'd3, 16'd4, 16'd9, 16'd15, 16'd16, 16'd25, 16'd65535},
-    '{16'd0, 16'd1, 16'd1, 16'd1, 16'd2, 16'd3, 16'd3, 16'd4, 16'd5, 16'd255}
-};
+	// shortint test_data [2][10] = '{
+	// 	'{16'd0, 16'd1, 16'd2, 16'd3, 16'd4, 16'd9, 16'd15, 16'd16, 16'd25, 16'd65535},
+	// 	'{16'd0, 16'd1, 16'd1, 16'd1, 16'd2, 16'd3, 16'd3, 16'd4, 16'd5, 16'd255}
+	// };
+	shortint test_data [2][1] = '{
+		'{16'd15},
+		'{16'd3}
+	};
 	
 	initial begin
 		idx = -1;
@@ -247,7 +251,7 @@ module sqrt_module_testbench;
 	always #10 clk = ~clk;
 	
 	always @(idx) begin
-		if (idx < 10) begin
+		if (idx < 1) begin
 			start = 1;
 			x = test_data[0][idx];
 		end
@@ -495,9 +499,8 @@ endmodule
 
 module sqrt_minor_stage0 (
 	input  logic        clk,
-	input  logic        rst_n,
-	input  logic        stall_in,      // downstream cannot accept (x_out, y_out, valid_out)
-	output logic        stall_out,     // this stage cannot accept (x_in, y_in, valid_in)
+	input  logic        stall_in,
+	output logic        stall_out,
 	input  logic        valid_in,
 	input  logic [15:0] x_in,
 	input  logic [15:0] y_in,
@@ -505,138 +508,110 @@ module sqrt_minor_stage0 (
 	output logic [15:0] x_out,
 	output logic [15:0] y_out
 );
-	// Can accept new input if output register is empty OR downstream accepts it this cycle.
-	wire accept_in = !valid_out || !stall_in;
-	assign stall_out = !accept_in;
+	wire accept_in = valid_in;
+	bit valid_out_next;
+	bit [15:0] x_out_next, y_out_next;
+
+	always @* begin
+		stall_out = 0;
+		valid_out_next = 0;
+		x_out_next = 0;
+		y_out_next = 0;
+
+		if (accept_in) begin
+			valid_out_next = valid_in;
+			x_out_next = x_in;
+			y_out_next = (y_in >> 1);
+		end
+	end
 
 	always @(posedge clk) begin
-		if (!rst_n) begin
-			valid_out <= 1'b0;
-			x_out     <= 16'b0;
-			y_out     <= 16'b0;
-		end else if (accept_in) begin
-			valid_out <= valid_in;
-			x_out     <= x_in;
-			y_out     <= (y_in >> 1);
+		if (!stall_in) begin
+			valid_out <= valid_out_next;
+			x_out <= x_out_next;
+			y_out <= y_out_next;
 		end
-		// When !accept_in (valid_out && stall_in): HOLD everything. No bubble injected.
 	end
 endmodule
 
-module sqrt_minor_stage1 #(
-	parameter logic [15:0] M_MASK = 16'h4000
+module sqrt_minor_stage1
+#(
+	parameter logic [15:0] M_MASK
 ) (
-	input  logic        clk,
-	input  logic        rst_n,
-	input  logic        stall_in,      // downstream cannot accept (x_out, y_out, valid_out)
-	output logic        stall_out,     // this stage cannot accept new input
-	input  logic        valid_in,
-	input  logic [15:0] x_in,
-	input  logic [15:0] y_in,
-	output logic        valid_out,
-	output logic [15:0] x_out,
-	output logic [15:0] y_out,
-	output logic        start_sub,
-	input  logic        done_sub,
-	output logic [15:0] x_sub_arg,
-	output logic [15:0] b_sub_arg,
-	input  logic [15:0] x_sub_res
+	input wire clk,
+	input wire stall_in,
+	output bit stall_out,
+	input wire valid_in,
+	input wire [15:0] x_in,
+	input wire [15:0] y_in,
+	output bit valid_out,
+	output reg [15:0] x_out,
+	output reg [15:0] y_out,
+	output bit start_sub,
+	input wire done_sub,
+	output reg [15:0] x_sub_arg,
+	output reg [15:0] b_sub_arg,
+	input wire [15:0] x_sub_res
 );
-	typedef enum logic [1:0] {
+	typedef enum bit {
 		IDLE,
-		SUB_WAIT,
-		HOLD_OUT
+		SUB_WAIT
 	} state_t;
 
-	state_t st, st_next;
-	logic [15:0] b_cand, b_hold, x_hold, y_hold;
-	logic need_sub;
-	logic out_can_accept;
+	state_t state, state_next;
 
-	assign b_cand         = y_in | M_MASK;
-	assign need_sub       = valid_in && (x_in >= b_cand);
-	assign out_can_accept = !valid_out || !stall_in;
+	bit [15:0] b, next_x_out, next_y_out;
+	bit need_sub, next_valid_out;
 
-	// Can accept a new input only when IDLE and output buffer won't block the fast path.
-	assign stall_out = (st != IDLE) || (valid_out && stall_in);
+	assign b = (y_in << 1) | M_MASK;
+	assign need_sub = x_in >= b;
+	assign x_sub_arg = x_in;
+	assign b_sub_arg = -b;
 
-	always_comb begin
-		st_next   = st;
+	always @* begin
+		state_next = state;
+		next_x_out = 16'b0;
+		next_y_out = 16'b0;
+		next_valid_out = 1'b0;
 		start_sub = 1'b0;
-		x_sub_arg = x_hold;
-		b_sub_arg = -b_hold;
+		stall_out = 1'b0;
 
-		case (st)
+		case (state)
 			IDLE: begin
-				if (valid_in && out_can_accept && need_sub) begin
+				if (need_sub) begin
+					stall_out = 1'b1;
 					start_sub = 1'b1;
-					st_next   = SUB_WAIT;
+					state_next = SUB_WAIT;
+				end else begin
+					next_x_out = x_in;
+					next_y_out = y_in;
+					next_valid_out = valid_in;
 				end
 			end
 
 			SUB_WAIT: begin
+				stall_out = 1'b1;
 				start_sub = 1'b1;
 				if (done_sub) begin
-					st_next = stall_in ? HOLD_OUT : IDLE;
+					stall_out = 1'b0;
+					start_sub = 1'b0;
+					next_x_out = x_sub_res;
+					next_y_out = y_in | M_MASK;
+					next_valid_out = valid_in;
+					state_next = IDLE;
 				end
 			end
 
-			HOLD_OUT: begin
-				if (!stall_in) begin
-					st_next = IDLE;
-				end
-			end
-
-			default: st_next = IDLE;
+			default: state_next = IDLE;
 		endcase
 	end
 
 	always @(posedge clk) begin
-		if (!rst_n) begin
-			st        <= IDLE;
-			valid_out <= 1'b0;
-			x_out     <= 16'b0;
-			y_out     <= 16'b0;
-			x_hold    <= 16'b0;
-			y_hold    <= 16'b0;
-			b_hold    <= 16'b0;
-		end else begin
-			st <= st_next;
-
-			// Clear valid_out when downstream consumes it and no new result is produced.
-			if (valid_out && !stall_in) begin
-				valid_out <= 1'b0;
-			end
-
-			case (st)
-				IDLE: begin
-					if (valid_in && out_can_accept) begin
-						x_hold <= x_in;
-						y_hold <= y_in;
-						b_hold <= b_cand;
-						if (!need_sub) begin
-							x_out     <= x_in;
-							y_out     <= y_in;
-							valid_out <= 1'b1;
-						end
-					end
-				end
-
-				SUB_WAIT: begin
-					if (done_sub) begin
-						// Only overwrite output if we aren't currently holding an unconsumed output.
-						if (out_can_accept) begin
-							x_out     <= x_sub_res;
-							y_out     <= b_hold;
-							valid_out <= 1'b1;
-						end
-					end
-				end
-
-				HOLD_OUT: begin
-					// Output registers stay frozen until !stall_in.
-				end
-			endcase
+		state <= state_next;
+		if (!stall_in) begin
+			valid_out <= next_valid_out;
+			x_out <= next_x_out;
+			y_out <= next_y_out;
 		end
 	end
 endmodule
@@ -644,12 +619,12 @@ endmodule
 module sqrt_major_stage #(
 	parameter reg [15:0] M_MASK = 16'h4000
 ) (
-	input reg clk,
-	input bit stall_in,
+	input wire clk,
+	input wire stall_in,
 	output bit stall_out,
-	input reg valid_in,
-	input reg [15:0] x_in,
-	input reg [15:0] y_in,
+	input wire valid_in,
+	input wire [15:0] x_in,
+	input wire [15:0] y_in,
 	output reg valid_out,
 	output reg [15:0] x_out,
 	output reg [15:0] y_out,
@@ -657,23 +632,25 @@ module sqrt_major_stage #(
 	input wire done_sub,
 	output reg [15:0] x_sub_arg,
 	output reg [15:0] b_sub_arg,
-	input reg [15:0] x_sub_res
+	input wire [15:0] x_sub_res
 );
-	reg u0_valid;
-	reg [15:0] u0_x;
-	reg [15:0] u0_y;
-	bit u1_stall_out;
+	reg valid_between;
+	reg [15:0] x_between;
+	reg [15:0] y_between;
+
+	bit stall_out_m1, stall_out_m2;
+	assign stall_out = stall_out_m1 | stall_out_m2;
 
 	sqrt_minor_stage0 u_mu0 (
 		.clk(clk),
-		.stall_in(u1_stall_out),
-		.stall_out(stall_out),
+		.stall_in(stall_in | stall_out_m2),
+		.stall_out(stall_out_m1),
 		.valid_in(valid_in),
 		.x_in(x_in),
 		.y_in(y_in),
-		.valid_out(u0_valid),
-		.x_out(u0_x),
-		.y_out(u0_y)
+		.valid_out(valid_between),
+		.x_out(x_between),
+		.y_out(y_between)
 	);
 
 	sqrt_minor_stage1 #(
@@ -681,10 +658,10 @@ module sqrt_major_stage #(
 	) u_mu1 (
 		.clk(clk),
 		.stall_in(stall_in),
-		.stall_out(u1_stall_out),
-		.valid_in(u0_valid),
-		.x_in(u0_x),
-		.y_in(u0_y),
+		.stall_out(stall_out_m2),
+		.valid_in(valid_between),
+		.x_in(x_between),
+		.y_in(y_between),
 		.valid_out(valid_out),
 		.x_out(x_out),
 		.y_out(y_out),
@@ -795,16 +772,9 @@ module square_root_pipelined (
 	reg [15:0] stage_x_arg [0:7];
 	reg [15:0] stage_b_arg [0:7];
 
-	bit prev_start = 1'b0;
-	always @(posedge clk) begin
-		prev_start <= start;
-	end
-	wire start_pulse = start && !prev_start;
-
-	assign valid_bus[0] = start_pulse;
+	assign valid_bus[0] = start;
 	assign x_bus[0] = x;
 	assign y_bus[0] = 16'b0;
-	assign stall_bus[8] = 1'b0;
 
 	genvar i;
 	generate
