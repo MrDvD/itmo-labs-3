@@ -535,7 +535,6 @@ module sqrt_minor_stage0 (
 	output logic [15:0] x_out,
 	output logic [15:0] y_out
 );
-	wire accept_in = valid_in;
 	bit valid_out_next;
 	bit [15:0] x_out_next, y_out_next;
 
@@ -545,7 +544,7 @@ module sqrt_minor_stage0 (
 		x_out_next = 0;
 		y_out_next = 0;
 
-		if (accept_in) begin
+		if (valid_in) begin
 			valid_out_next = valid_in;
 			x_out_next = x_in;
 			y_out_next = (y_in >> 1);
@@ -768,9 +767,7 @@ module sum_mutex (
 				end
 			end
 
-			default: begin
-				state_next = FREE;
-			end
+			default: state_next = FREE;
 		endcase
 	end
 endmodule
@@ -862,22 +859,37 @@ module cbrt_minor_stage0 (
 	input reg valid_in,
 	input reg [15:0] x_in,
 	input reg [15:0] y_in,
+	input reg [31:0] b_buf_in,
 	output reg valid_out,
 	output reg [15:0] x_out,
-	output reg [15:0] y_out
+	output reg [15:0] y_out,
+	output reg [31:0] b_buf_out
 );
-	reg [15:0] shifted_y;
+	reg [15:0] x_out_next, y_out_next;
+	reg [31:0] b_buf_next;
+	bit valid_out_next;
 
-	assign shifted_y = y_in << 1;
-	assign stall_out = stall_in;
+	always @* begin
+		stall_out = 0;
+		valid_out_next = 0;
+		x_out_next = 0;
+		y_out_next = 0;
+		b_buf_next = 0;
+
+		if (valid_in) begin
+			valid_out_next = valid_in;
+			x_out_next = x_in;
+			y_out_next = y_in << 1;
+			b_buf_next = b_buf_in;
+		end
+	end
 
 	always @(posedge clk) begin
 		if (!stall_in) begin
-			valid_out <= valid_in;
-			x_out <= x_in;
-			y_out <= shifted_y;
-		end else begin
-			valid_out <= 1'b0;
+			valid_out <= valid_out_next;
+			x_out <= x_out_next;
+			y_out <= y_out_next;
+			b_buf_out <= b_buf_next;
 		end
 	end
 endmodule
@@ -889,91 +901,75 @@ module cbrt_minor_stage1 (
 	input reg valid_in,
 	input reg [15:0] x_in,
 	input reg [15:0] y_in,
+	input reg [31:0] b_buf_in,
 	output reg valid_out,
 	output reg [15:0] x_out,
 	output reg [15:0] y_out,
-	output reg [31:0] b_mul3_out,
+	output reg [31:0] b_buf_out,
 	output bit start_mul,
 	input wire done_mul,
 	output reg [15:0] a_mul_arg,
 	output reg [15:0] b_mul_arg,
 	input reg [31:0] c_mul_res
 );
-	typedef enum bit [1:0] {
-		WAIT_VALID,
-		MUL_WAIT,
-		OUTPUT
-	} mul_state_t;
+	typedef enum bit {
+		IDLE,
+		MUL_WAIT
+	} state_t;
 
-	mul_state_t st, st_next;
-	reg [15:0] x_hold;
-	reg [15:0] y_hold;
+	state_t state, state_next;
 
-	assign stall_out = (st != WAIT_VALID);
-
-	always @(posedge clk) begin
-		st <= st_next;
-	end
+	reg [15:0] next_x_out, next_y_out;
+	reg [31:0] next_b_buf;
+	bit next_valid_out;
 
 	always @* begin
-		st_next = st;
-		start_mul = 1'b0;
+		state_next = state;
 		a_mul_arg = 16'd3;
-		b_mul_arg = y_hold;
+		b_mul_arg = y_in;
+		next_x_out = 16'b0;
+		next_y_out = 16'b0;
+		next_b_buf = 32'b0;
+		next_valid_out = 1'b0;
+		start_mul = 1'b0;
+		stall_out = 1'b0;
 
-		case (st)
-			WAIT_VALID: begin
-				if (valid_in) begin
-					a_mul_arg = 16'd3;
-					b_mul_arg = y_in;
+		case (state)
+			IDLE: begin
+				if (!stall_in & valid_in) begin
+					stall_out = 1'b1;
 					start_mul = 1'b1;
-					st_next = MUL_WAIT;
+					state_next = MUL_WAIT;
 				end
 			end
 
 			MUL_WAIT: begin
 				start_mul = 1'b1;
+				stall_out = 1'b1;
 				if (done_mul) begin
-					st_next = OUTPUT;
+					stall_out = 1'b0;
+					start_mul = 1'b0;
+					next_x_out = x_in;
+					next_y_out = y_in;
+					next_b_buf = c_mul_res;
+					next_valid_out = valid_in;
+					state_next = IDLE;
 				end
 			end
 
-			OUTPUT: begin
-				if (!stall_in) begin
-					st_next = WAIT_VALID;
-				end
-			end
-
-			default: begin
-				st_next = WAIT_VALID;
-			end
+			default: state_next = IDLE;
 		endcase
 	end
 
 	always @(posedge clk) begin
-		case (st)
-			WAIT_VALID: begin
-				if (valid_in) begin
-					x_hold <= x_in;
-					y_hold <= y_in;
-				end
-			end
+		state <= state_next;
 
-			MUL_WAIT: begin
-				if (done_mul) begin
-					x_out <= x_hold;
-					y_out <= y_hold;
-					b_mul3_out <= c_mul_res;
-					valid_out <= 1'b1;
-				end
-			end
-
-			OUTPUT: begin
-				if (!stall_in) begin
-					valid_out <= 1'b0;
-				end
-			end
-		endcase
+		if (!stall_in) begin
+			valid_out <= next_valid_out;
+			x_out <= next_x_out;
+			y_out <= next_y_out;
+			b_buf_out <= next_b_buf;
+		end
 	end
 endmodule
 
@@ -984,99 +980,80 @@ module cbrt_minor_stage2 (
 	input reg valid_in,
 	input reg [15:0] x_in,
 	input reg [15:0] y_in,
-	input reg [31:0] b_mul3_in,
+	input reg [31:0] b_buf_in,
 	output reg valid_out,
 	output reg [15:0] x_out,
 	output reg [15:0] y_out,
-	output reg [31:0] b_sq_out,
+	output reg [31:0] b_buf_out,
 	output bit start_mul,
 	input wire done_mul,
 	output reg [15:0] a_mul_arg,
 	output reg [15:0] b_mul_arg,
 	input reg [31:0] c_mul_res
 );
-	typedef enum bit [1:0] {
-		WAIT_VALID,
-		MUL_WAIT,
-		OUTPUT
-	} mul_state_t;
+	typedef enum bit {
+		IDLE,
+		MUL_WAIT
+	} state_t;
 
-	mul_state_t st, st_next;
-	reg [15:0] x_hold;
-	reg [15:0] y_hold;
-	reg [31:0] b_hold;
+	state_t state, state_next;
 
-	assign stall_out = (st != WAIT_VALID);
-
-	always @(posedge clk) begin
-		st <= st_next;
-	end
+	reg [15:0] next_x_out, next_y_out;
+	reg [31:0] next_b_buf;
+	bit next_valid_out;
 
 	always @* begin
-		st_next = st;
+		state_next = state;
+		a_mul_arg = y_in + 16'd1;
+		b_mul_arg = b_buf_in[15:0];
+		next_x_out = 16'b0;
+		next_y_out = 16'b0;
+		next_b_buf = 32'b0;
+		next_valid_out = 1'b0;
 		start_mul = 1'b0;
-		a_mul_arg = b_hold[15:0];
-		b_mul_arg = y_hold + 16'd1;
+		stall_out = 1'b0;
 
-		case (st)
-			WAIT_VALID: begin
-				if (valid_in) begin
-					a_mul_arg = b_mul3_in[15:0];
-					b_mul_arg = y_in + 16'd1;
+		case (state)
+			IDLE: begin
+				if (!stall_in & valid_in) begin
+					stall_out = 1'b1;
 					start_mul = 1'b1;
-					st_next = MUL_WAIT;
+					state_next = MUL_WAIT;
 				end
 			end
 
 			MUL_WAIT: begin
 				start_mul = 1'b1;
+				stall_out = 1'b1;
 				if (done_mul) begin
-					st_next = OUTPUT;
+					stall_out = 1'b0;
+					start_mul = 1'b0;
+					next_x_out = x_in;
+					next_y_out = y_in;
+					next_b_buf = c_mul_res;
+					next_valid_out = valid_in;
+					state_next = IDLE;
 				end
 			end
 
-			OUTPUT: begin
-				if (!stall_in) begin
-					st_next = WAIT_VALID;
-				end
-			end
-
-			default: begin
-				st_next = WAIT_VALID;
-			end
+			default: state_next = IDLE;
 		endcase
 	end
 
 	always @(posedge clk) begin
-		case (st)
-			WAIT_VALID: begin
-				if (valid_in) begin
-					x_hold <= x_in;
-					y_hold <= y_in;
-					b_hold <= b_mul3_in;
-				end
-			end
+		state <= state_next;
 
-			MUL_WAIT: begin
-				if (done_mul) begin
-					x_out <= x_hold;
-					y_out <= y_hold;
-					b_sq_out <= c_mul_res;
-					valid_out <= 1'b1;
-				end
-			end
-
-			OUTPUT: begin
-				if (!stall_in) begin
-					valid_out <= 1'b0;
-				end
-			end
-		endcase
+		if (!stall_in) begin
+			valid_out <= next_valid_out;
+			x_out <= next_x_out;
+			y_out <= next_y_out;
+			b_buf_out <= next_b_buf;
+		end
 	end
 endmodule
 
 module cbrt_minor_stage3 #(
-	parameter int S_VAL = 15
+	parameter int S_VAL
 ) (
 	input reg clk,
 	input bit stall_in,
@@ -1084,108 +1061,89 @@ module cbrt_minor_stage3 #(
 	input reg valid_in,
 	input reg [15:0] x_in,
 	input reg [15:0] y_in,
-	input reg [31:0] b_sq_in,
+	input reg [31:0] b_buf_in,
 	output reg valid_out,
 	output reg [15:0] x_out,
 	output reg [15:0] y_out,
+	output reg [31:0] b_buf_out,
 	output bit start_sub,
 	input wire done_sub,
 	output reg [15:0] x_sub_arg,
 	output reg [15:0] b_sub_arg,
 	input reg [15:0] x_sub_res
 );
-	typedef enum bit [1:0] {
-		WAIT_VALID,
-		SUB_WAIT,
-		OUTPUT
-	} sub_state_t;
+	typedef enum bit {
+		IDLE,
+		SUB_WAIT
+	} state_t;
 
-	sub_state_t st, st_next;
-	reg [31:0] b_shifted;
-	reg [31:0] b_hold;
-	reg [15:0] x_hold;
-	reg [15:0] y_hold;
-	reg need_sub;
+	state_t state, state_next;
 
-	assign b_shifted = (b_sq_in + 32'd1) << S_VAL;
-	assign need_sub = valid_in && ({16'b0, x_in} >= b_shifted);
-	assign stall_out = (st != WAIT_VALID);
+	reg [15:0] next_x_out, next_y_out;
+	reg [31:0] next_b_buf, b_shifted;
+	bit next_valid_out;
 
-	always @(posedge clk) begin
-		st <= st_next;
-	end
+	assign b_shifted = (b_buf_in + 32'd1) << S_VAL;
+	assign need_sub = x_in >= b_shifted;
 
 	always @* begin
-		st_next = st;
+		state_next = state;
 		start_sub = 1'b0;
-		x_sub_arg = x_hold;
-		b_sub_arg = -b_hold[15:0];
+		next_valid_out = 1'b0;
+		next_x_out = 16'b0;
+		next_y_out = 16'b0;
+		next_b_buf = 32'b0;
+		x_sub_arg = x_in;
+		b_sub_arg = -b_shifted[15:0];
 
-		case (st)
-			WAIT_VALID: begin
-				if (valid_in) begin
+		case (state)
+			IDLE: begin
+				if (!stall_in & valid_in) begin
 					if (need_sub) begin
+						stall_out = 1'b1;
 						start_sub = 1'b1;
-						st_next = SUB_WAIT;
+						state_next = SUB_WAIT;
 					end else begin
-						st_next = OUTPUT;
+						next_x_out = x_in;
+						next_y_out = y_in;
+						next_b_buf = b_buf_in;
+						next_valid_out = valid_in;
 					end
 				end
 			end
 
 			SUB_WAIT: begin
+				stall_out = 1'b1;
 				start_sub = 1'b1;
 				if (done_sub) begin
-					st_next = OUTPUT;
+					stall_out = 1'b0;
+					start_sub = 1'b0;
+					next_x_out = x_sub_res;
+					next_y_out = y_in + 16'd1;
+					next_b_buf = b_buf_in;
+					next_valid_out = valid_in;
+					state_next = IDLE;
 				end
 			end
 
-			OUTPUT: begin
-				if (!stall_in) begin
-					st_next = WAIT_VALID;
-				end
-			end
-
-			default: begin
-				st_next = WAIT_VALID;
-			end
+			default: state_next = IDLE;
 		endcase
 	end
 
 	always @(posedge clk) begin
-		case (st)
-			WAIT_VALID: begin
-				if (valid_in) begin
-					x_hold <= x_in;
-					y_hold <= y_in;
-					b_hold <= b_shifted;
-					if (!need_sub) begin
-						x_out <= x_in;
-						y_out <= y_in;
-						valid_out <= 1'b1;
-					end
-				end
-			end
+		state <= state_next;
 
-			SUB_WAIT: begin
-				if (done_sub) begin
-					x_out <= x_sub_res;
-					y_out <= y_hold + 16'd1;
-					valid_out <= 1'b1;
-				end
-			end
-
-			OUTPUT: begin
-				if (!stall_in) begin
-					valid_out <= 1'b0;
-				end
-			end
-		endcase
+		if (!stall_in) begin
+			valid_out <= next_valid_out;
+			x_out <= next_x_out;
+			y_out <= next_y_out;
+			b_buf_out <= next_b_buf;
+		end
 	end
 endmodule
 
 module cbrt_major_stage #(
-	parameter int S_VAL = 15
+	parameter int S_VAL
 ) (
 	input reg clk,
 	input bit stall_in,
@@ -1207,54 +1165,38 @@ module cbrt_major_stage #(
 	output reg [15:0] b_mul_arg,
 	input reg [31:0] c_mul_res
 );
-	reg u0_valid;
-	reg [15:0] u0_x;
-	reg [15:0] u0_y;
-	bit u1_stall_out;
-
-	reg u1_valid;
-	reg [15:0] u1_x;
-	reg [15:0] u1_y;
-	reg [31:0] u1_b_mul3;
-	bit u2_stall_out;
-
-	reg u2_valid;
-	reg [15:0] u2_x;
-	reg [15:0] u2_y;
-	reg [31:0] u2_b_sq;
-	bit u3_stall_out;
-
-	bit u1_start_mul;
-	reg [15:0] u1_a_mul;
-	reg [15:0] u1_b_mul;
-
-	bit u2_start_mul;
-	reg [15:0] u2_a_mul;
-	reg [15:0] u2_b_mul;
+	bit stall_bus [0:4];
+	bit stall_down [0:4];
+	bit valid_bus [0:4];
+	reg [15:0] x_bus [0:4];
+	reg [15:0] y_bus [0:4];
+	reg [31:0] b_buf_bus [0:4];
 
 	cbrt_minor_stage0 u_mu0 (
 		.clk(clk),
-		.stall_in(u1_stall_out),
-		.stall_out(stall_out),
-		.valid_in(valid_in),
-		.x_in(x_in),
-		.y_in(y_in),
-		.valid_out(u0_valid),
-		.x_out(u0_x),
-		.y_out(u0_y)
+		.stall_in(stall_down[1]),
+		.stall_out(stall_bus[0]),
+		.valid_in(valid_bus[0]),
+		.x_in(x_bus[0]),
+		.y_in(y_bus[0]),
+		.b_buf_in(b_buf_bus[0]),
+		.valid_out(valid_bus[1]),
+		.x_out(x_bus[1]),
+		.y_out(y_bus[1])
 	);
 
 	cbrt_minor_stage1 u_mu1 (
 		.clk(clk),
-		.stall_in(u2_stall_out),
-		.stall_out(u1_stall_out),
-		.valid_in(u0_valid),
-		.x_in(u0_x),
-		.y_in(u0_y),
-		.valid_out(u1_valid),
-		.x_out(u1_x),
-		.y_out(u1_y),
-		.b_mul3_out(u1_b_mul3),
+		.stall_in(stall_down[2]),
+		.stall_out(stall_bus[1]),
+		.valid_in(valid_bus[1]),
+		.x_in(x_bus[1]),
+		.y_in(y_bus[1]),
+		.b_buf_in(b_buf_bus[1]),
+		.valid_out(valid_bus[2]),
+		.x_out(x_bus[2]),
+		.y_out(y_bus[2]),
+		.b_buf_out(b_buf_bus[2]),
 		.start_mul(u1_start_mul),
 		.done_mul(done_mul),
 		.a_mul_arg(u1_a_mul),
@@ -1264,16 +1206,16 @@ module cbrt_major_stage #(
 
 	cbrt_minor_stage2 u_mu2 (
 		.clk(clk),
-		.stall_in(u3_stall_out),
-		.stall_out(u2_stall_out),
-		.valid_in(u1_valid),
+		.stall_in(stall_down[3]),
+		.stall_out(stall_bus[2]),
+		.valid_in(valid_bus[2]),
 		.x_in(u1_x),
 		.y_in(u1_y),
-		.b_mul3_in(u1_b_mul3),
-		.valid_out(u2_valid),
+		.b_buf_in(u1_b_mul3),
+		.valid_out(valid_bus[3]),
 		.x_out(u2_x),
 		.y_out(u2_y),
-		.b_sq_out(u2_b_sq),
+		.b_buf_out(u2_b_sq),
 		.start_mul(u2_start_mul),
 		.done_mul(done_mul),
 		.a_mul_arg(u2_a_mul),
@@ -1285,38 +1227,22 @@ module cbrt_major_stage #(
 		.S_VAL(S_VAL)
 	) u_mu3 (
 		.clk(clk),
-		.stall_in(stall_in),
-		.stall_out(u3_stall_out),
-		.valid_in(u2_valid),
+		.stall_in(stall_down[4]),
+		.stall_out(stall_bus[3]),
+		.valid_in(valid_bus[3]),
 		.x_in(u2_x),
 		.y_in(u2_y),
-		.b_sq_in(u2_b_sq),
-		.valid_out(valid_out),
+		.b_buf_in(u2_b_sq),
+		.valid_out(valid_out[4]),
 		.x_out(x_out),
 		.y_out(y_out),
+		.b_buf_out(u3_b_buf),
 		.start_sub(start_sub),
 		.done_sub(done_sub),
 		.x_sub_arg(x_sub_arg),
 		.b_sub_arg(b_sub_arg),
 		.x_sub_res(x_sub_res)
 	);
-
-	always @* begin
-		start_mul = 1'b0;
-		a_mul_arg = 16'b0;
-		b_mul_arg = 16'b0;
-
-		if (u1_start_mul) begin
-			start_mul = 1'b1;
-			a_mul_arg = u1_a_mul;
-			b_mul_arg = u1_b_mul;
-		end
-		if (u2_start_mul) begin
-			start_mul = 1'b1;
-			a_mul_arg = u2_a_mul;
-			b_mul_arg = u2_b_mul;
-		end
-	end
 endmodule
 
 module cubic_root_pipelined (
