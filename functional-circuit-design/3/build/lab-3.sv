@@ -140,35 +140,40 @@ endmodule
 module sum_module_testbench;
 	bit clk, start, done;
 	reg [15:0] a, b, c;
-	reg [15:0] idx;
+	reg [15:0] idx, idx_done;
 	
 	reg [15:0] test_data [3][10] = '{
 		'{16'd2, 16'd0, 16'd8, 16'd0, 16'd65534, 16'd0, 16'd1, 16'd2346, 16'd32767, 16'd32768},
 		'{16'd2, 16'd6, 16'd9, 16'd0, 16'd1, 16'd65535, 16'd0, 16'd8793, 16'd100, 16'd65436},
-		'{16'd4, 16'd6, 16'd17, 16'd0, 16'd65535, 16'd65535, 16'd1, 16'd11139, 16'd32767, 16'd32768}
+		'{16'd4, 16'd6, 16'd17, 16'd0, 16'd65535, 16'd65535, 16'd1, 16'd11139, 16'd32867, 16'd32668}
 	};
 	
 	initial begin
-		idx = -1;
-		#5
 		idx = 0;
+		start = 0;
+		idx_done = 0;
 	end
 	
 	always #10 clk = ~clk;
-	
+
+	always @(posedge clk) begin
+		if (idx < 10) begin
+			idx += 1;
+		end
+		if (done) begin
+			$display("[sum_module_testbench] sum of %0d and %0d is %0d, actual %0d", test_data[0][idx_done], test_data[1][idx_done], c, test_data[2][idx_done]);
+			idx_done += 1;
+		end
+	end
+
 	always @(idx) begin
 		if (idx < 10) begin
 			start = 1;
 			a = test_data[0][idx];
 			b = test_data[1][idx];
+		end else begin
+			start = 0;
 		end
-	end
-	
-	always @(posedge done) begin
-		$display("[sum_module_testbench] #%0d: expected %0d, actual %0d", idx, test_data[2][idx], c);
-		start = 0;
-		#20;
-		idx += 1;
 	end
 
 	summator_pipelined sum_instance(
