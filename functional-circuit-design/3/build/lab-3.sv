@@ -183,43 +183,49 @@ endmodule
 module multiply_module_testbench;
 	bit clk, start, done;
 	reg [15:0] a, b;
-	reg [15:0] idx;
+	reg [15:0] idx, idx_done;
 	reg [31:0] c;
 	
-	reg[15:0] test_args [2][10] = '{
+	reg [15:0] test_args [2][10] = '{
 		'{16'd2, 16'd0, 16'd8, 16'd65535, 16'd1, 16'd10, 16'd255, 16'd32768, 16'd1234, 16'd65535},
 		'{16'd2, 16'd6, 16'd9, 16'd65535, 16'd1, 16'd100, 16'd256, 16'd2, 16'd5678, 16'd1}
 	};
 	
-	reg[31:0] test_outs [10] = '{32'd4, 32'd0, 32'd72, 32'd4294836225, 32'd1, 32'd1000, 32'd65280, 32'd65536, 32'd7006652, 32'd65535};
+	reg [31:0] test_outs [10] = '{32'd4, 32'd0, 32'd72, 32'd4294836225, 32'd1, 32'd1000, 32'd65280, 32'd65536, 32'd7006652, 32'd65535};
 	
 	initial begin
-		idx = -1;
-		#5
 		idx = 0;
+		start = 0;
+		idx_done = 0;
 	end
 	
 	always #10 clk = ~clk;
-	
+
+	always @(posedge clk) begin
+		if (idx < 10) begin
+			idx += 1;
+		end
+		if (done) begin
+			$display("[multiply_module_testbench] multiply of %0d and %0d is %0d, actual %0d", test_args[0][idx_done], test_args[1][idx_done], c, test_outs[idx_done]);
+			idx_done += 1;
+		end
+	end
+
 	always @(idx) begin
 		if (idx < 10) begin
 			start = 1;
 			a = test_args[0][idx];
 			b = test_args[1][idx];
+		end else begin
+			start = 0;
 		end
-	end
-	
-	always @(posedge done) begin
-		$display("[multiply_module_testbench] #%0d: expected %0d, actual %0d", idx, test_outs[idx], c);
-		start = 0;
-		#20;
-		idx += 1;
 	end
 	
 	multiplier_pipelined mul_instance(
 		.clk(clk),
 		.start(start),
 		.done(done),
+		.stall_in(0),
 		.a(a), .b(b),
 		.c(c)
 	);
@@ -294,7 +300,7 @@ module cbrt_module_testbench;
 	bit start_mul, done_mul;
 	reg [15:0] a_sub, b_sub, c_sub;
 	reg [15:0] a_mul, b_mul;
-	reg [15:0] idx;
+	reg [15:0] idx, idx_done;
 	reg [31:0] c_mul;
 	
 	reg [15:0] test_data [2][10] = '{
@@ -434,11 +440,13 @@ module summator_pipelined
 	end
 endmodule
 
-module mult_stage #(
+module mult_stage
+#(
 	parameter int STAGE_IDX = 0
 ) (
 	input wire clk,
 	input wire valid_in,
+	input wire stall_in,
 	input reg [15:0] a_in,
 	input reg [15:0] b_in,
 	input reg [31:0] part_res_in,
@@ -458,10 +466,14 @@ module mult_stage #(
 	end
 
 	always @(posedge clk) begin
-		valid_out <= valid_in;
-		a_out <= a_in;
-		b_out <= b_in;
-		part_res_out <= part_res_out_next;
+		if (!stall_in) begin
+			valid_out <= valid_in;
+			a_out <= a_in;
+			b_out <= b_in;
+			part_res_out <= part_res_out_next;
+		end else begin
+			valid_out <= 1'b0;
+		end
 	end
 endmodule
 
@@ -469,6 +481,7 @@ module multiplier_pipelined (
 	input wire clk,
 	input wire start,
 	output bit done,
+	input wire stall_in,
 	input reg [15:0] a,
 	input reg [15:0] b,
 	output reg [31:0] c
@@ -483,7 +496,7 @@ module multiplier_pipelined (
 	assign b_bus[0] = b;
 	assign part_res_bus[0] = 32'b0;
 	assign done = valid_bus[16];
-	assign c = (valid_bus[16] ? part_res_bus[16] : 32'b0);
+	assign c = part_res_bus[16];
 
 	genvar i;
 	generate
@@ -493,6 +506,7 @@ module multiplier_pipelined (
 			) u_stage (
 				.clk(clk),
 				.valid_in(valid_bus[i]),
+				.stall_in(stall_in),
 				.a_in(a_bus[i]),
 				.b_in(b_bus[i]),
 				.part_res_in(part_res_bus[i]),
