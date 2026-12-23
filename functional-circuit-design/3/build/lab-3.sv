@@ -231,24 +231,17 @@ module sqrt_module_testbench;
 	
 	bit start_sub, done_sub;
 	reg [15:0] a_sub, b_sub, c_sub;
-	reg [15:0] idx;
+	reg [15:0] idx, idx_done;
 	
-	shortint test_data [2][10] = '{
+	reg [15:0] test_data [2][10] = '{
 		'{16'd0, 16'd1, 16'd2, 16'd3, 16'd4, 16'd9, 16'd15, 16'd16, 16'd25, 16'd65535},
 		'{16'd0, 16'd1, 16'd1, 16'd1, 16'd2, 16'd3, 16'd3, 16'd4, 16'd5, 16'd255}
 	};
-	// shortint test_data [2][1] = '{
-	// 	'{16'd15},
-	// 	'{16'd3}
-	// };
-	// shortint test_data [2][3] = '{
-	// 	'{16'd15, 16'd25, 16'd65535},
-	// 	'{16'd3, 16'd5, 16'd255}
-	// };
 	
 	initial begin
 		idx = 0;
 		start = 0;
+		idx_done = 0;
 	end
 	
 	always #10 clk = ~clk;
@@ -269,7 +262,8 @@ module sqrt_module_testbench;
 	end
 	
 	always @(posedge done) begin
-		$display("[sqrt_module_testbench] sqrt of %d is %d", x, y);
+		$display("[sqrt_module_testbench] sqrt of %0d is %0d, actual %0d", test_data[0][idx_done], y, test_data[1][idx_done]);
+		idx_done += 1;
 	end
 
 	square_root_pipelined sqrt_instance(
@@ -310,24 +304,30 @@ module cbrt_module_testbench;
 	
 	initial begin
 		idx = -1;
-		#5
-		idx = 0;
+		start = 0;
+		idx_done = 0;
 	end
 	
 	always #10 clk = ~clk;
-	
+
+	always @(posedge clk) begin
+		if (idx < 10) begin
+			idx += 1;
+		end
+	end
+
 	always @(idx) begin
 		if (idx < 10) begin
 			start = 1;
 			x = test_data[0][idx];
+		end else begin
+			start = 0;
 		end
 	end
 	
 	always @(posedge done) begin
-		$display("[cbrt_module_testbench] #%0d: expected %0d, actual %0d", idx, test_data[1][idx], y);
-		start = 0;
-		#20;
-		idx += 1;
+		$display("[cbrt_module_testbench] cbrt of %0d is %0d, actual %0d", test_data[0][idx_done], y, test_data[1][idx_done]);
+		idx_done += 1;
 	end
 	
 	cubic_root_pipelined cbrt_instance(
