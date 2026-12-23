@@ -233,35 +233,43 @@ module sqrt_module_testbench;
 	reg [15:0] a_sub, b_sub, c_sub;
 	reg [15:0] idx;
 	
-	// shortint test_data [2][10] = '{
-	// 	'{16'd0, 16'd1, 16'd2, 16'd3, 16'd4, 16'd9, 16'd15, 16'd16, 16'd25, 16'd65535},
-	// 	'{16'd0, 16'd1, 16'd1, 16'd1, 16'd2, 16'd3, 16'd3, 16'd4, 16'd5, 16'd255}
-	// };
-	shortint test_data [2][1] = '{
-		'{16'd15},
-		'{16'd3}
+	shortint test_data [2][10] = '{
+		'{16'd0, 16'd1, 16'd2, 16'd3, 16'd4, 16'd9, 16'd15, 16'd16, 16'd25, 16'd65535},
+		'{16'd0, 16'd1, 16'd1, 16'd1, 16'd2, 16'd3, 16'd3, 16'd4, 16'd5, 16'd255}
 	};
+	// shortint test_data [2][1] = '{
+	// 	'{16'd15},
+	// 	'{16'd3}
+	// };
+	// shortint test_data [2][3] = '{
+	// 	'{16'd15, 16'd25, 16'd65535},
+	// 	'{16'd3, 16'd5, 16'd255}
+	// };
 	
 	initial begin
-		idx = -1;
-		#5
 		idx = 0;
+		start = 0;
 	end
 	
 	always #10 clk = ~clk;
 	
+	always @(posedge clk) begin
+		if (idx < 10) begin
+			idx += 1;
+		end
+	end
+
 	always @(idx) begin
-		if (idx < 1) begin
+		if (idx < 10) begin
 			start = 1;
 			x = test_data[0][idx];
+		end else begin
+			start = 0;
 		end
 	end
 	
 	always @(posedge done) begin
-		$display("[sqrt_module_testbench] #%0d: expected %0d, actual %0d", idx, test_data[1][idx], y);
-		start = 0;
-		#20;
-		idx += 1;
+		$display("[sqrt_module_testbench] sqrt of %d is %d", x, y);
 	end
 
 	square_root_pipelined sqrt_instance(
@@ -578,14 +586,16 @@ module sqrt_minor_stage1
 
 		case (state)
 			IDLE: begin
-				if (need_sub) begin
-					stall_out = 1'b1;
-					start_sub = 1'b1;
-					state_next = SUB_WAIT;
-				end else begin
-					next_x_out = x_in;
-					next_y_out = y_in;
-					next_valid_out = valid_in;
+				if (!stall_in & valid_in) begin
+					if (need_sub) begin
+						stall_out = 1'b1;
+						start_sub = 1'b1;
+						state_next = SUB_WAIT;
+					end else begin
+						next_x_out = x_in;
+						next_y_out = y_in;
+						next_valid_out = valid_in;
+					end
 				end
 			end
 
@@ -766,6 +776,7 @@ module square_root_pipelined (
 	reg [15:0] x_bus [0:8];
 	reg [15:0] y_bus [0:8];
 	bit stall_bus [0:8];
+	bit stall_down [0:8];
 
 	reg stage_start_sub [0:7];
 	bit stage_done_sub [0:7];
@@ -775,6 +786,16 @@ module square_root_pipelined (
 	assign valid_bus[0] = start;
 	assign x_bus[0] = x;
 	assign y_bus[0] = 16'b0;
+	assign stall_out = stall_down[0];
+
+	always @* begin
+		stall_down[8] = stall_in;
+		for (int k = 7; k >= 0; k--) begin
+			stall_down[k] = stall_bus[k] | stall_down[k + 1];
+		end
+		done = valid_bus[8];
+		y = valid_bus[8] ? y_bus[8] : 16'b0;
+	end
 
 	genvar i;
 	generate
@@ -785,14 +806,14 @@ module square_root_pipelined (
 				.M_MASK(CUR_MASK)
 			) u_major (
 				.clk(clk),
-				.stall_in(stall_bus[i+1]),
+				.stall_in(stall_down[i + 1]),
 				.stall_out(stall_bus[i]),
 				.valid_in(valid_bus[i]),
 				.x_in(x_bus[i]),
 				.y_in(y_bus[i]),
-				.valid_out(valid_bus[i+1]),
-				.x_out(x_bus[i+1]),
-				.y_out(y_bus[i+1]),
+				.valid_out(valid_bus[i + 1]),
+				.x_out(x_bus[i + 1]),
+				.y_out(y_bus[i + 1]),
 				.start_sub(stage_start_sub[i]),
 				.done_sub(stage_done_sub[i]),
 				.x_sub_arg(stage_x_arg[i]),
@@ -813,11 +834,6 @@ module square_root_pipelined (
 		.done_sum(done_sub),
 		.stage_done_sum(stage_done_sub)
 	);
-
-	always @* begin
-		done = valid_bus[8];
-		y = valid_bus[8] ? y_bus[8] : 16'b0;
-	end
 endmodule
 
 module cbrt_minor_stage0 (
