@@ -701,16 +701,21 @@ module sqrt_major_stage #(
 	);
 endmodule
 
-module sum_mutex (
+module parameterized_binary_mutex
+#(
+	parameter int NUM_REQS,
+	parameter int REQ_WIDTH
+)
+(
 	input wire clk,
-	input wire req [0:7],
-	input wire [15:0] req_a [0:7],
-	input wire [15:0] req_b [0:7],
-	output bit start_sum,
-	output reg [15:0] a_sum_arg,
-	output reg [15:0] b_sum_arg,
-	input wire done_sum,
-	output bit stage_done_sum [0:7]
+	input wire req [0:NUM_REQS-1],
+	input wire [REQ_WIDTH-1:0] req_a [0:NUM_REQS-1],
+	input wire [REQ_WIDTH-1:0] req_b [0:NUM_REQS-1],
+	output bit start,
+	output reg [REQ_WIDTH-1:0] a_arg_out,
+	output reg [REQ_WIDTH-1:0] b_arg_out,
+	input wire done,
+	output bit stage_done [0:NUM_REQS-1]
 );
 	typedef enum bit {
 		FREE,
@@ -718,57 +723,47 @@ module sum_mutex (
 	} state_t;
 
 	state_t state, state_next;
-	reg [2:0] owner, owner_next;
-	reg [15:0] held_a, held_a_next;
-	reg [15:0] held_b, held_b_next;
-
-	always @(posedge clk) begin
-		state <= state_next;
-		owner <= owner_next;
-		held_a <= held_a_next;
-		held_b <= held_b_next;
-	end
+	reg [$clog2(NUM_REQS)-1:0] owner, owner_next;
 
 	always @* begin
 		state_next = state;
 		owner_next = owner;
-		held_a_next = held_a;
-		held_b_next = held_b;
 
-		start_sum = 1'b0;
-		a_sum_arg = 16'b0;
-		b_sum_arg = 16'b0;
+		start = 1'b0;
+		a_arg_out = {REQ_WIDTH{1'b0}};
+		b_arg_out = {REQ_WIDTH{1'b0}};
 
-		for (int k = 0; k < 8; k++) begin
-			stage_done_sum[k] = 1'b0;
+		for (int k = 0; k < NUM_REQS; k++) begin
+			stage_done[k] = 1'b0;
 		end
 
 		case (state)
 			FREE: begin
-				for (int k = 7; k >= 0; k--) begin
-					if (req[k] && !start_sum) begin
-						start_sum = 1'b1;
-						a_sum_arg = req_a[k];
-						b_sum_arg = req_b[k];
-						owner_next = k[2:0];
-						held_a_next = req_a[k];
-						held_b_next = req_b[k];
+				for (int k = NUM_REQS - 1; k >= 0; k--) begin
+					if (req[k]) begin
+						owner_next = k;
 						state_next = BUSY;
 					end
 				end
 			end
 
 			BUSY: begin
-				a_sum_arg = held_a;
-				b_sum_arg = held_b;
-				if (done_sum) begin
-					stage_done_sum[owner] = 1'b1;
+				start = 1'b1;
+				a_arg_out = req_a[owner];
+				b_arg_out = req_b[owner];
+				if (done) begin
+					stage_done[owner] = 1'b1;
 					state_next = FREE;
 				end
 			end
 
 			default: state_next = FREE;
 		endcase
+	end
+
+	always @(posedge clk) begin
+		state <= state_next;
+		owner <= owner_next;
 	end
 endmodule
 
@@ -839,16 +834,19 @@ module square_root_pipelined (
 		end
 	endgenerate
 
-	sum_mutex sub_mtx (
+	parameterized_binary_mutex #(
+		.NUM_REQS(8),
+		.REQ_WIDTH(16)
+	) mtx (
 		.clk(clk),
 		.req(stage_start_sub),
 		.req_a(stage_x_arg),
 		.req_b(stage_b_arg),
-		.start_sum(start_sub),
-		.a_sum_arg(x_sub_arg),
-		.b_sum_arg(b_sub_arg),
-		.done_sum(done_sub),
-		.stage_done_sum(stage_done_sub)
+		.start(start_sub),
+		.a_arg_out(x_sub_arg),
+		.b_arg_out(b_sub_arg),
+		.done(done_sub),
+		.stage_done(stage_done_sub)
 	);
 endmodule
 
@@ -1171,6 +1169,10 @@ module cbrt_major_stage #(
 	reg [15:0] x_bus [0:4];
 	reg [15:0] y_bus [0:4];
 	reg [31:0] b_buf_bus [0:4];
+	reg [15:0] a_mul_bus [0:1];
+	reg [15:0] b_mul_bus [0:1];
+	bit done_mul_bus [0:1];
+	bit start_mul_bus [0:1]; 
 
 	cbrt_minor_stage0 u_mu0 (
 		.clk(clk),
@@ -1197,10 +1199,10 @@ module cbrt_major_stage #(
 		.x_out(x_bus[2]),
 		.y_out(y_bus[2]),
 		.b_buf_out(b_buf_bus[2]),
-		.start_mul(u1_start_mul),
-		.done_mul(done_mul),
-		.a_mul_arg(u1_a_mul),
-		.b_mul_arg(u1_b_mul),
+		.start_mul(start_mul_bus[0]),
+		.done_mul(done_mul_bus[0]),
+		.a_mul_arg(a_mul_bus[0]),
+		.b_mul_arg(b_mul_bus[0]),
 		.c_mul_res(c_mul_res)
 	);
 
@@ -1209,17 +1211,17 @@ module cbrt_major_stage #(
 		.stall_in(stall_down[3]),
 		.stall_out(stall_bus[2]),
 		.valid_in(valid_bus[2]),
-		.x_in(u1_x),
-		.y_in(u1_y),
-		.b_buf_in(u1_b_mul3),
+		.x_in(x_bus[2]),
+		.y_in(y_bus[2]),
+		.b_buf_in(b_buf_bus[2]),
 		.valid_out(valid_bus[3]),
-		.x_out(u2_x),
-		.y_out(u2_y),
-		.b_buf_out(u2_b_sq),
-		.start_mul(u2_start_mul),
-		.done_mul(done_mul),
-		.a_mul_arg(u2_a_mul),
-		.b_mul_arg(u2_b_mul),
+		.x_out(x_bus[3]),
+		.y_out(y_bus[3]),
+		.b_buf_out(b_buf_bus[3]),
+		.start_mul(start_mul_bus[1]),
+		.done_mul(done_mul_bus[1]),
+		.a_mul_arg(a_mul_bus[1]),
+		.b_mul_arg(b_mul_bus[1]),
 		.c_mul_res(c_mul_res)
 	);
 
@@ -1230,18 +1232,33 @@ module cbrt_major_stage #(
 		.stall_in(stall_down[4]),
 		.stall_out(stall_bus[3]),
 		.valid_in(valid_bus[3]),
-		.x_in(u2_x),
-		.y_in(u2_y),
-		.b_buf_in(u2_b_sq),
-		.valid_out(valid_out[4]),
-		.x_out(x_out),
-		.y_out(y_out),
-		.b_buf_out(u3_b_buf),
+		.x_in(x_bus[3]),
+		.y_in(y_bus[3]),
+		.b_buf_in(b_buf_bus[3]),
+		.valid_out(valid_bus[4]),
+		.x_out(x_bus[4]),
+		.y_out(y_bus[4]),
+		.b_buf_out(b_buf_bus[4]),
 		.start_sub(start_sub),
 		.done_sub(done_sub),
 		.x_sub_arg(x_sub_arg),
 		.b_sub_arg(b_sub_arg),
 		.x_sub_res(x_sub_res)
+	);
+
+	parameterized_binary_mutex #(
+		.NUM_REQS(2),
+		.REQ_WIDTH(16)
+	) mtx (
+		.clk(clk),
+		.req(start_mul_bus),
+		.req_a(a_mul_bus),
+		.req_b(b_mul_bus),
+		.start(start_mul),
+		.a_arg_out(a_mul_arg),
+		.b_arg_out(b_mul_arg),
+		.done(done_mul),
+		.stage_done(done_mul_bus)
 	);
 endmodule
 
@@ -1339,16 +1356,19 @@ module cubic_root_pipelined (
 	assign mtx_req_a[7] = 16'b0;
 	assign mtx_req_b[7] = 16'b0;
 
-	sum_mutex sub_mtx (
+	parameterized_binary_mutex #(
+		.NUM_REQS(8),
+		.REQ_WIDTH(16)
+	) mtx (
 		.clk(clk),
 		.req(mtx_req),
 		.req_a(mtx_req_a),
 		.req_b(mtx_req_b),
-		.start_sum(start_sub),
-		.a_sum_arg(x_sub_arg),
-		.b_sum_arg(b_sub_arg),
-		.done_sum(done_sub),
-		.stage_done_sum(mtx_stage_done)
+		.start(start_sub),
+		.a_arg_out(x_sub_arg),
+		.b_arg_out(b_sub_arg),
+		.done(done_sub),
+		.stage_done(mtx_stage_done)
 	);
 
 	always @* begin
