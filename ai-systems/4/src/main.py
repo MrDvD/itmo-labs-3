@@ -1,21 +1,15 @@
+import json
 import os
 import lib.config as config
 from lib.artifacts import ArtifactsFiller
 from typing import Any, Dict
 import pandas as pd
-
 from lib.report import ReportFiller
 
-if __name__ == "__main__":
-    cfg = config.load('config.yml')
-
-    report_dir = cfg['report']['dir']
-    pics_path = os.path.join(report_dir, 'pics')
-    os.makedirs(pics_path, exist_ok=True)
-
-    df = pd.read_csv('/tmp/rus_real_estate.csv', sep=',')
-
-    context: Dict[str, Any] = {}
+def generate_context(target: str) -> Dict[str, Any]:
+    context: Dict[str, Any] = {
+        'version': cfg['context_version'],
+    }
 
     region_name = {
         '2661': 'Санкт-Петербург',
@@ -115,9 +109,65 @@ if __name__ == "__main__":
         region_name=region_name,
     )
 
-    ReportFiller.plot_target_distribution(
+    context['processed_target'] = processed_df[target].tolist()
+
+    train_X, test_X, train_y, test_y = ReportFiller.prepare_for_ml(
         processed_df,
-        target='price',
+        target=target,
+        random_state=cfg['random_state']
+    )
+
+    print("Training Ridge Regression model...")
+    context = ReportFiller.train_ridge_regression(
+        context,
+        train_X,
+        train_y,
+        test_X,
+        test_y
+    )
+
+    print("Training Support Vector Regression model...")
+    context = ReportFiller.train_svr(
+        context,
+        train_X,
+        train_y,
+        test_X,
+        test_y
+    )
+    
+    return context
+
+if __name__ == "__main__":
+    cfg = config.load('config.yml')
+
+    report_dir = cfg['report']['dir']
+    pics_path = os.path.join(report_dir, 'pics')
+    os.makedirs(pics_path, exist_ok=True)
+
+    df = pd.read_csv('/tmp/rus_real_estate.csv', sep=',')
+    target = cfg['target_column']
+
+    if cfg['generate_context']:
+        context = generate_context(target)
+        with open('temp/context.json', 'w') as f:
+            json.dump(context, f, indent=4)
+    else:
+        if os.path.exists('temp/context.json'):
+            with open('temp/context.json', 'r') as f:
+                context = json.load(f)
+                if cfg['context_version'] != context['version']:
+                    print("Context version mismatch. Generating new context.")
+                    context = generate_context(target)
+                    with open('temp/context.json', 'w') as f:
+                        json.dump(context, f, indent=4)
+        else:
+            context = generate_context(target)
+            with open('temp/context.json', 'w') as f:
+                json.dump(context, f, indent=4)
+
+    ReportFiller.plot_target_distribution(
+        context['processed_target'],
+        target_name='Price',
         output_dir=pics_path
     )
 

@@ -1,3 +1,7 @@
 report:
     dir: report
     name: main
+target_column: price
+random_state: 88275
+generate_context: false
+context_version: 1

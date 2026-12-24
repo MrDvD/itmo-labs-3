@@ -1,7 +1,15 @@
+import time
 from typing import Any, Dict, List, Tuple
 import matplotlib.pyplot as plt
 from pandas import DataFrame
 import scipy as sci
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import Ridge
+from sklearn.svm import SVR
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.metrics import root_mean_squared_error
 
 class ReportFiller:
     @staticmethod
@@ -48,10 +56,10 @@ class ReportFiller:
         return new_context, selected_df
 
     @staticmethod
-    def plot_target_distribution(df: DataFrame, target: str, output_dir: str) -> None:
+    def plot_target_distribution(target: List[float], target_name: str, output_dir: str) -> None:
         plt.figure(figsize=(10, 6))
-        plt.hist(df[target], bins=50, color='blue', alpha=0.7)
-        plt.xlabel(target)
+        plt.hist(target, bins=50, color='blue', alpha=0.7)
+        plt.xlabel(target_name)
         plt.ylabel('Количество')
         plt.grid(axis='y', alpha=0.75)
         plt.savefig(f'{output_dir}/price_distribution.pdf')
@@ -60,6 +68,84 @@ class ReportFiller:
     @staticmethod
     def prepare_for_ml(
         df: DataFrame,
-        target: str
-    ):
-        pass
+        target: str,
+        random_state: int
+    ) -> Tuple[DataFrame, DataFrame, DataFrame, DataFrame]:
+        X, y = df.drop(columns=[target]).copy(), df[target].copy()
+        train_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.3, random_state=random_state)
+        pipe = Pipeline(
+            [
+                ('scaler', StandardScaler())
+            ]
+        )
+        pipe.fit(train_X)
+        scaled_train_X = DataFrame(pipe.transform(train_X))
+        scaled_test_X = DataFrame(pipe.transform(test_X))
+        return scaled_train_X, scaled_test_X, train_y, test_y
+
+    @staticmethod
+    def train_ridge_regression(
+        context: Dict[str, Any],
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame
+    ) -> Dict[str, Any]:
+        model = Ridge()
+        t0 = time.perf_counter()
+        model.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = model.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+
+        new_context = context.copy()
+        new_context['ridge_regression'] = {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+        }
+        return new_context
+
+    @staticmethod
+    def train_svr(
+        context: Dict[str, Any],
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame
+    ) -> Dict[str, Any]:
+        model = SVR(kernel='linear')
+        t0 = time.perf_counter()
+        model.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = model.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+
+        new_context = context.copy()
+        new_context['svr'] = {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+        }
+        return new_context
+
+    @staticmethod
+    def train_decision_tree(
+        context: Dict[str, Any],
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame,
+        random_state: int
+    ) -> Dict[str, Any]:
+        model = DecisionTreeRegressor(random_state=random_state)
+        t0 = time.perf_counter()
+        model.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = model.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+
+        new_context = context.copy()
+        new_context['decision_tree'] = {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+        }
+        return new_context

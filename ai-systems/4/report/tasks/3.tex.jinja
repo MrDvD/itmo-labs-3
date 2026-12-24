@@ -1,0 +1,45 @@
+\subsection{Обучение простых моделей}
+
+\subsubsection{Обучение модели линейной регрессии}
+
+Для обучения модели линейной регрессии был использован алгоритм \path{sklearn.linear_model.Ridge}.\cite{sklearn_ridge} Код, реализующий обучение модели, приведён в листинге \ref{lst:train-ridge}.
+
+\begin{code}
+\caption{Скрипт обучения модели линейной регрессии.}
+\label{lst:train-ridge}
+\begin{minted}{python}
+model = Ridge()
+t0 = time.perf_counter()
+model.fit(train_X, train_y)
+t1 = time.perf_counter()
+pred_y = model.predict(test_X)
+rmse = root_mean_squared_error(test_y, pred_y)
+\end{minted}
+\end{code}
+
+После обучения модели, которое заняло \VAR{ ridge_regression.train_time | round(2) } секунд, было получено следующее значение метрики RMSE на тестовой выборке:
+\[
+    \text{RMSE} = \VAR{ ridge_regression.rmse | round(2) }.
+\]
+
+\subsubsection{Обучение модели опорных векторов}
+
+Для обучения модели опорных векторов был использован алгоритм \path{sklearn.svm.SVR}.\cite{sklearn_svr} Код, реализующий обучение модели, приведён в листинге \ref{lst:train-svr}.
+
+\begin{code}
+\caption{Скрипт обучения модели опорных векторов.}
+\label{lst:train-svr}
+\begin{minted}{python}
+model = SVR(kernel='linear')
+t0 = time.perf_counter()
+model.fit(train_X, train_y)
+t1 = time.perf_counter()
+pred_y = model.predict(test_X)
+rmse = root_mean_squared_error(test_y, pred_y)
+\end{minted}
+\end{code}
+
+После обучения модели, которое заняло \VAR{ svr.train_time | round(2) } секунд, было получено следующее значение метрики RMSE на тестовой выборке:
+\[
+    \text{RMSE} = \VAR{ svr.rmse | round(2) }.
+\]
