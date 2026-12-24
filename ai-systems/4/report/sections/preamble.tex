@@ -5,7 +5,6 @@
 \usepackage{enumitem}
 \usepackage{graphicx}
 \usepackage{float}
-\usepackage{tabularray}
 \usepackage[a4paper,
             left=3cm,
             right=3cm,
@@ -65,43 +64,12 @@
 }
 \newenvironment{code}{\captionsetup{type=listing}}{}
 \renewcommand{\listingscaption}{Листинг}
-\captionsetup[listing]{
-    belowskip=9pt,    % space below the caption (between caption and listing, if caption on top)
-    aboveskip=0pt,    % space above the caption (between listing and caption, if caption below)
-}
 
 \usepackage{tabularray}
   \UseTblrLibrary{varwidth}
   \UseTblrLibrary{counter}
 
-\DefTblrTemplate{firsthead,middlehead,lasthead}{default}{
-}
-\DefTblrTemplate{firstfoot}{default}{
-  \UseTblrTemplate{contfoot}{default}
-}
-\DefTblrTemplate{middlefoot}{default}{
-  \UseTblrTemplate{contfoot}{default}
-  \UseTblrTemplate{capcont}{default}
-}
-\DefTblrTemplate{lastfoot}{default}{
-  \UseTblrTemplate{note}{default}
-  \UseTblrTemplate{remark}{default}
-  \addvspace{9pt}
-  \UseTblrTemplate{caption}{default}
-}
 \DeclareTblrTemplate{contfoot-text}{default}{См. далее}
-
-\NewTblrEnviron{metricstable}
-\SetTblrInner[metricstable]{
-  rowhead = 1, hlines, vlines,
-  row{1} = {font=\bfseries, bg=gray!10, halign=c},
-  rowsep = 4pt,
-  measure=vbox,
-}
-\SetTblrOuter[metricstable]{
-  postsep = 9pt,
-  long,
-}
 
 \definecolor{DarkOrange}{RGB}{255,140,0}
 
