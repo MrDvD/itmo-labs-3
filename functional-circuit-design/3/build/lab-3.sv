@@ -314,7 +314,7 @@ module cbrt_module_testbench;
 	};
 	
 	initial begin
-		idx = -1;
+		idx = 0;
 		start = 0;
 		idx_done = 0;
 	end
@@ -1163,16 +1163,16 @@ module cbrt_major_stage #(
 	output reg [15:0] b_mul_arg,
 	input reg [31:0] c_mul_res
 );
-	bit stall_bus [0:4];
-	bit stall_down [0:4];
-	bit valid_bus [0:4];
+	wire stall_bus [0:4];
+	wire stall_down [0:4];
+	wire valid_bus [0:4];
 	reg [15:0] x_bus [0:4];
 	reg [15:0] y_bus [0:4];
 	reg [31:0] b_buf_bus [0:4];
 	reg [15:0] a_mul_bus [0:1];
 	reg [15:0] b_mul_bus [0:1];
 	bit done_mul_bus [0:1];
-	bit start_mul_bus [0:1]; 
+	wire start_mul_bus [0:1]; 
 
 	cbrt_minor_stage0 u_mu0 (
 		.clk(clk),
@@ -1184,7 +1184,8 @@ module cbrt_major_stage #(
 		.b_buf_in(b_buf_bus[0]),
 		.valid_out(valid_bus[1]),
 		.x_out(x_bus[1]),
-		.y_out(y_bus[1])
+		.y_out(y_bus[1]),
+		.b_buf_out(b_buf_bus[1])
 	);
 
 	cbrt_minor_stage1 u_mu1 (
@@ -1279,37 +1280,40 @@ module cubic_root_pipelined (
 	input wire done_mul,
 	output reg [15:0] a_mul_arg,
 	output reg [15:0] b_mul_arg,
-	input reg [31:0] c_mul_res
+	input reg [31:0] c_mul_res,
+
+	input wire stall_in,
+	output wire stall_out
 );
 	reg valid_bus [0:6];
 	reg [15:0] x_bus [0:6];
 	reg [15:0] y_bus [0:6];
 	bit stall_bus [0:6];
-
-	wire mtx_req [0:7];
-	wire [15:0] mtx_req_a [0:7];
-	wire [15:0] mtx_req_b [0:7];
-	bit mtx_stage_done [0:7];
+	bit stall_down [0:6];
 
 	reg stage_start_sub [0:5];
 	bit stage_done_sub [0:5];
 	reg [15:0] stage_x_arg [0:5];
 	reg [15:0] stage_b_arg [0:5];
 
-	bit stage_start_mul [0:5];
+	wire stage_start_mul [0:5];
+	bit stage_done_mul [0:5];
 	reg [15:0] stage_a_mul [0:5];
 	reg [15:0] stage_b_mul [0:5];
 
-	bit prev_start = 1'b0;
-	always @(posedge clk) begin
-		prev_start <= start;
-	end
-	wire start_pulse = start && !prev_start;
-
-	assign valid_bus[0] = start_pulse;
+	assign valid_bus[0] = start;
 	assign x_bus[0] = x;
 	assign y_bus[0] = 16'b0;
-	assign stall_bus[6] = 1'b0;
+	assign stall_out = stall_down[0];
+
+	always @* begin
+		stall_down[6] = stall_in;
+		for (int k = 5; k >= 0; k--) begin
+			stall_down[k] = stall_bus[k] | stall_down[k + 1];
+		end
+		done = valid_bus[6];
+		y = valid_bus[6] ? y_bus[6] : 16'b0;
+	end
 
 	genvar i;
 	generate
@@ -1334,61 +1338,43 @@ module cubic_root_pipelined (
 				.b_sub_arg(stage_b_arg[i]),
 				.x_sub_res(x_sub_res),
 				.start_mul(stage_start_mul[i]),
-				.done_mul(done_mul),
+				.done_mul(stage_done_mul[i]),
 				.a_mul_arg(stage_a_mul[i]),
 				.b_mul_arg(stage_b_mul[i]),
 				.c_mul_res(c_mul_res)
 			);
-
-			assign mtx_req[i] = stage_start_sub[i];
-			assign mtx_req_a[i] = stage_x_arg[i];
-			assign mtx_req_b[i] = stage_b_arg[i];
-			always @* begin
-				stage_done_sub[i] = mtx_stage_done[i];
-			end
 		end
 	endgenerate
 
-	assign mtx_req[6] = 1'b0;
-	assign mtx_req_a[6] = 16'b0;
-	assign mtx_req_b[6] = 16'b0;
-	assign mtx_req[7] = 1'b0;
-	assign mtx_req_a[7] = 16'b0;
-	assign mtx_req_b[7] = 16'b0;
+	parameterized_binary_mutex #(
+		.NUM_REQS(6),
+		.REQ_WIDTH(16)
+	) mtx_mul (
+		.clk(clk),
+		.req(stage_start_mul),
+		.req_a(stage_a_mul),
+		.req_b(stage_b_mul),
+		.start(start_mul),
+		.a_arg_out(a_mul_arg),
+		.b_arg_out(b_mul_arg),
+		.done(done_mul),
+		.stage_done(stage_done_mul)
+	);
 
 	parameterized_binary_mutex #(
-		.NUM_REQS(8),
+		.NUM_REQS(6),
 		.REQ_WIDTH(16)
-	) mtx (
+	) mtx_sub (
 		.clk(clk),
-		.req(mtx_req),
-		.req_a(mtx_req_a),
-		.req_b(mtx_req_b),
+		.req(stage_start_sub),
+		.req_a(stage_x_arg),
+		.req_b(stage_b_arg),
 		.start(start_sub),
 		.a_arg_out(x_sub_arg),
 		.b_arg_out(b_sub_arg),
 		.done(done_sub),
-		.stage_done(mtx_stage_done)
+		.stage_done(stage_done_sub)
 	);
-
-	always @* begin
-		start_mul = 1'b0;
-		a_mul_arg = 16'b0;
-		b_mul_arg = 16'b0;
-
-		for (int k = 5; k >= 0; k--) begin
-			if (stage_start_mul[k] && !start_mul) begin
-				start_mul = 1'b1;
-				a_mul_arg = stage_a_mul[k];
-				b_mul_arg = stage_b_mul[k];
-			end
-		end
-	end
-
-	always @* begin
-		done = valid_bus[6];
-		y = valid_bus[6] ? y_bus[6] : 16'b0;
-	end
 endmodule
 
 module function_result_pipelined (
