@@ -111,28 +111,58 @@ def generate_context(target: str) -> Dict[str, Any]:
 
     context['processed_target'] = processed_df[target].tolist()
 
-    train_X, test_X, train_y, test_y = ReportFiller.prepare_for_ml(
+    scaled_train_X, scaled_test_X, train_y, test_y = ReportFiller.prepare_for_ml(
         processed_df,
         target=target,
-        random_state=cfg['random_state']
+        random_state=cfg['random_state'],
+        do_scale=True
     )
 
     print("Training Ridge Regression model...")
     context = ReportFiller.train_ridge_regression(
         context,
-        train_X,
+        scaled_train_X,
         train_y,
-        test_X,
+        scaled_test_X,
         test_y
     )
 
     print("Training Support Vector Regression model...")
     context = ReportFiller.train_svr(
         context,
-        train_X,
+        scaled_train_X,
         train_y,
-        test_X,
+        scaled_test_X,
         test_y
+    )
+
+    print("Training Decision Tree model (with scaling)...")
+    context = ReportFiller.train_decision_tree(
+        context,
+        scaled_train_X,
+        train_y,
+        scaled_test_X,
+        test_y,
+        random_state=cfg['random_state'],
+        key='decision_tree_with_scaling'
+    )
+
+    original_train_X, original_test_X, train_y, test_y = ReportFiller.prepare_for_ml(
+        processed_df,
+        target=target,
+        random_state=cfg['random_state'],
+        do_scale=False
+    )
+
+    print("Training Decision Tree model (without scaling)...")
+    context = ReportFiller.train_decision_tree(
+        context,
+        train_X=original_train_X,
+        train_y=train_y,
+        test_X=original_test_X,
+        test_y=test_y,
+        random_state=cfg['random_state'],
+        key='decision_tree_no_scaling'
     )
     
     return context

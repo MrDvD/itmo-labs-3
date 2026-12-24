@@ -69,18 +69,21 @@ class ReportFiller:
     def prepare_for_ml(
         df: DataFrame,
         target: str,
-        random_state: int
+        random_state: int,
+        do_scale: bool
     ) -> Tuple[DataFrame, DataFrame, DataFrame, DataFrame]:
         X, y = df.drop(columns=[target]).copy(), df[target].copy()
         train_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.3, random_state=random_state)
-        pipe = Pipeline(
-            [
-                ('scaler', StandardScaler())
-            ]
-        )
-        pipe.fit(train_X)
-        scaled_train_X = DataFrame(pipe.transform(train_X))
-        scaled_test_X = DataFrame(pipe.transform(test_X))
+        scaled_train_X, scaled_test_X = train_X.copy(), test_X.copy()
+        if do_scale:
+            pipe = Pipeline(
+                [
+                    ('scaler', StandardScaler())
+                ]
+            )
+            pipe.fit(train_X)
+            scaled_train_X = DataFrame(pipe.transform(train_X))
+            scaled_test_X = DataFrame(pipe.transform(test_X))
         return scaled_train_X, scaled_test_X, train_y, test_y
 
     @staticmethod
@@ -134,7 +137,8 @@ class ReportFiller:
         train_y: DataFrame,
         test_X: DataFrame,
         test_y: DataFrame,
-        random_state: int
+        random_state: int,
+        key: str
     ) -> Dict[str, Any]:
         model = DecisionTreeRegressor(random_state=random_state)
         t0 = time.perf_counter()
@@ -144,8 +148,38 @@ class ReportFiller:
         rmse = root_mean_squared_error(test_y, pred_y)
 
         new_context = context.copy()
-        new_context['decision_tree'] = {
+        new_context[key] = {
             'rmse': rmse,
             'train_time': t1 - t0,
         }
         return new_context
+
+    @staticmethod
+    def grid_search_ridge(
+        context: Dict[str, Any],
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame,
+    ) -> Dict[str, Any]:
+        return {}
+
+    @staticmethod
+    def grid_search_svr(
+        context: Dict[str, Any],
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame,
+    ) -> Dict[str, Any]:
+        return {}
+
+    @staticmethod
+    def grid_search_decision_tree(
+        context: Dict[str, Any],
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame,
+    ) -> Dict[str, Any]:
+        return {}
