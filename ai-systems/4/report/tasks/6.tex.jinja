@@ -1,0 +1,48 @@
+\subsection{Диаграммы важности признаков}
+
+Для получения данных о важности признаков у обученных моделей были использованы внутренние атрибуты моделей библиотеки \texttt{scikit-learn}. Код, реализующий чтение важности признаков, приведён в листинге \ref{lst:feature-importance}.
+
+\begin{code}
+\caption{Скрипт чтения важности признаков у обученной модели.}
+\label{lst:feature-importance}
+\begin{minted}{python}
+if hasattr(model, "feature_importances_"):
+    values = model.feature_importances_
+elif hasattr(model, "coef_"):
+    values = model.coef_
+else:
+    raise ValueError("Model does not have feature importances or coefficients.")
+
+names = [str(n) for n in model.feature_names_in_]
+\end{minted}
+\end{code}
+
+Результаты чтения важности признаков:
+\begin{itemize}
+    \item для модели Ridge --- на рисунке \ref{fig:ridge-feature-importance};
+    \item для модели SVR --- на рисунке \ref{fig:svr-feature-importance};
+    \item для модели решающего дерева --- на рисунке \ref{fig:decision-tree-feature-importance}.
+\end{itemize}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/ridge_feature_importances.pdf}
+    \caption{Диаграмма важности признаков в модели Ridge.}
+    \label{fig:ridge-feature-importance}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/svr_feature_importances.pdf}
+    \caption{Диаграмма важности признаков в модели SVR.}
+    \label{fig:svr-feature-importance}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/decision_tree_feature_importances.pdf}
+    \caption{Диаграмма важности признаков в модели решающего дерева.}
+    \label{fig:decision-tree-feature-importance}
+\end{figure}
+
+По диаграммам важности признаков можно сделать вывод, что\dots

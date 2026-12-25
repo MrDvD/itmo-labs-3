@@ -10,6 +10,8 @@ from sklearn.linear_model import Ridge
 from sklearn.svm import SVR
 from sklearn.tree import DecisionTreeRegressor
 from sklearn.metrics import root_mean_squared_error
+from sklearn.model_selection import GridSearchCV
+import numpy as np
 
 class ReportFiller:
     @staticmethod
@@ -80,8 +82,16 @@ class ReportFiller:
                 ]
             )
             pipe.fit(train_X)
-            scaled_train_X = DataFrame(pipe.transform(train_X))
-            scaled_test_X = DataFrame(pipe.transform(test_X))
+            scaled_train_X = DataFrame(
+                pipe.transform(train_X),
+                columns=train_X.columns,
+                index=train_X.index
+            )
+            scaled_test_X = DataFrame(
+                pipe.transform(test_X),
+                columns=test_X.columns,
+                index=test_X.index
+            )
         return scaled_train_X, scaled_test_X, train_y, test_y
 
     @staticmethod
@@ -101,6 +111,8 @@ class ReportFiller:
         return {
             'rmse': rmse,
             'train_time': t1 - t0,
+            'best_params': model.get_params(),
+            'feature_importances': ReportFiller.retreive_feature_importances(model),
         }
 
     @staticmethod
@@ -120,6 +132,8 @@ class ReportFiller:
         return {
             'rmse': rmse,
             'train_time': t1 - t0,
+            'best_params': model.get_params(),
+            'feature_importances': ReportFiller.retreive_feature_importances(model),
         }
 
     @staticmethod
@@ -140,22 +154,23 @@ class ReportFiller:
         return {
             'rmse': rmse,
             'train_time': t1 - t0,
+            'best_params': model.get_params(),
+            'feature_importances': ReportFiller.retreive_feature_importances(model),
         }
 
     @staticmethod
-    def plot_decision_tree_metrics(
-        decision_tree_with_scaling: Dict[str, float],
-        decision_tree_no_scaling: Dict[str, float],
-        output_dir: str
+    def plot_basic_metrics(
+        models: List[Dict[str, float]],
+        output_path: str
     ) -> None:
         configs = [
             ('RMSE', 'rmse', 'RMSE'),
             ('Время обучения (сек)', 'train_time', 'Секунды'),
         ]
-        labels = ['С масштабированием', 'Без масштабирования']
+        labels = [m['label'] for m in models]
         values_by_metric = [
-            [decision_tree_with_scaling['rmse'], decision_tree_no_scaling['rmse']],
-            [decision_tree_with_scaling['train_time'], decision_tree_no_scaling['train_time']],
+            [m['rmse'] for m in models],
+            [m['train_time'] for m in models],
         ]
 
         fig, axes = plt.subplots(1, 2, figsize=(12, 5))
@@ -168,35 +183,152 @@ class ReportFiller:
             ax.bar_label(bars, fmt='%.4g', padding=3)
 
         fig.tight_layout()
-        fig.savefig(f'{output_dir}/decision_tree_metrics.pdf')
+        fig.savefig(output_path)
         plt.close(fig)
 
     @staticmethod
     def grid_search_ridge(
-        context: Dict[str, Any],
         train_X: DataFrame,
         train_y: DataFrame,
         test_X: DataFrame,
         test_y: DataFrame,
+        alphas: List[float],
+        n_jobs: int
     ) -> Dict[str, Any]:
-        return {}
+        gs = GridSearchCV(
+            Ridge(),
+            param_grid={'alpha': alphas},
+            cv=5,
+            scoring='r2',
+            n_jobs=n_jobs
+        )
+        t0 = time.perf_counter()
+        gs.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = gs.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+        return {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+            'best_params': gs.best_params_
+        }
 
     @staticmethod
     def grid_search_svr(
-        context: Dict[str, Any],
         train_X: DataFrame,
         train_y: DataFrame,
         test_X: DataFrame,
         test_y: DataFrame,
+        Cs: List[float],
+        n_jobs: int
     ) -> Dict[str, Any]:
-        return {}
+        gs = GridSearchCV(
+            SVR(kernel='linear'),
+            param_grid={'C': Cs},
+            cv=5,
+            scoring='r2',
+            n_jobs=n_jobs
+        )
+        t0 = time.perf_counter()
+        gs.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = gs.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+        return {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+            'best_params': gs.best_params_
+        }
 
     @staticmethod
     def grid_search_decision_tree(
-        context: Dict[str, Any],
         train_X: DataFrame,
         train_y: DataFrame,
         test_X: DataFrame,
         test_y: DataFrame,
+        max_depths: List[int],
+        criterions: List[str],
+        n_jobs: int
     ) -> Dict[str, Any]:
-        return {}
+        gs = GridSearchCV(
+            DecisionTreeRegressor(),
+            param_grid={
+                'max_depth': max_depths,
+                'criterion': criterions,
+            },
+            cv=5,
+            scoring='r2',
+            n_jobs=n_jobs
+        )
+        t0 = time.perf_counter()
+        gs.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = gs.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+        return {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+            'best_params': gs.best_params_
+        }
+
+    @staticmethod
+    def retreive_feature_importances(model: Any) -> List[Tuple[str, float]]:
+        if hasattr(model, "feature_importances_"):
+            values = model.feature_importances_
+        elif hasattr(model, "coef_"):
+            values = model.coef_
+        else:
+            raise ValueError("Model does not have feature importances or coefficients.")
+
+        names = [str(n) for n in model.feature_names_in_]
+        arr = np.asarray(values, dtype=float).ravel()
+        return [(name, float(val)) for name, val in zip(names, arr)]
+
+    @staticmethod
+    def plot_feature_importances(
+        feature_importances: List[Tuple[str, float]],
+        output_path: str,
+    ) -> None:
+        if not feature_importances:
+            return
+
+        sorted_features = sorted(
+            feature_importances,
+            key=lambda item: abs(item[1]),
+            reverse=True,
+        )
+        features, importances = zip(*sorted_features)
+
+        plt.figure(figsize=(10, 6))
+        plt.barh(features[::-1], importances[::-1], color="blue", alpha=0.7)
+        plt.xlabel("Importance")
+        plt.ylabel("Features")
+        plt.grid(axis="x", alpha=0.75)
+        plt.tight_layout()
+        plt.savefig(output_path)
+        plt.close()
+
+    @staticmethod
+    def plot_grid_search_difference(
+        comparisons: List[Tuple[str, Dict[str, float], Dict[str, float]]],
+        output_path: str,
+    ):
+        if not comparisons:
+            return
+
+        n_models = len(comparisons)
+        fig, axes = plt.subplots(1, n_models, figsize=(5 * n_models, 5), sharey=True)
+        axes_list = list(axes) if n_models > 1 else [axes]
+
+        for ax, (title, default_metrics, grid_metrics) in zip(axes_list, comparisons):
+            labels = ["Default", "Grid Search"]
+            values = [float(default_metrics["rmse"]), float(grid_metrics["rmse"])]
+            bars = ax.bar(labels, values, color=["blue", "green"], alpha=0.8)
+            ax.set_title(title)
+            ax.grid(axis="y", alpha=0.75)
+            ax.bar_label(bars, fmt="%.4g", padding=3)
+
+        axes_list[0].set_ylabel("RMSE")
+        fig.tight_layout()
+        fig.savefig(output_path)
+        plt.close(fig)

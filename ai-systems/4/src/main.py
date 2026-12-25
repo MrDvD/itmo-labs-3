@@ -6,6 +6,7 @@ import pandas as pd
 from lib.context import ContextCache
 from lib.report import ReportFiller
 from pandas import DataFrame
+import numpy as np
 
 REGION_NAME = {
     int(k): v for k, v in {
@@ -194,6 +195,58 @@ def build_context(
         compute_fn=lambda: get_decision_tree_no_scaling(),
     )
 
+    def get_grid_search_ridge_regression() -> Dict[str, Any]:
+        print("Performing Grid Search for Ridge Regression model...")
+        return ReportFiller.grid_search_ridge(
+            scaled_train_X,
+            scaled_train_y,
+            scaled_test_X,
+            scaled_test_y,
+            alphas=np.logspace(-3, 3, 20).tolist(),
+            n_jobs=cfg['cores'],
+        )
+
+    grid_search_ridge_regression = dynamic_context.get_or_compute(
+        key="grid_search_ridge_regression",
+        version=versions.get("grid_search_ridge_regression", versions["default"]),
+        compute_fn=lambda: get_grid_search_ridge_regression(),
+    )
+
+    def get_grid_search_decision_tree() -> Dict[str, Any]:
+        print("Performing Grid Search for Decision Tree model...")
+        return ReportFiller.grid_search_decision_tree(
+            scaled_train_X,
+            scaled_train_y,
+            scaled_test_X,
+            scaled_test_y,
+            max_depths=[i for i in range(1, 11)],
+            criterions=['squared_error', 'absolute_error'],
+            n_jobs=cfg['cores'],
+        )
+
+    grid_search_decision_tree = dynamic_context.get_or_compute(
+        key="grid_search_decision_tree",
+        version=versions.get("grid_search_decision_tree", versions["default"]),
+        compute_fn=lambda: get_grid_search_decision_tree(),
+    )
+
+    def get_grid_search_svr() -> Dict[str, Any]:
+        print("Performing Grid Search for Support Vector Regression model...")
+        return ReportFiller.grid_search_svr(
+            scaled_train_X,
+            scaled_train_y,
+            scaled_test_X,
+            scaled_test_y,
+            Cs=[0.1+i*(99/190) for i in range(20)],
+            n_jobs=cfg['cores'],
+        )
+
+    grid_search_svr = dynamic_context.get_or_compute(
+        key="grid_search_svr",
+        version=versions.get("grid_search_svr", versions["default"]),
+        compute_fn=lambda: get_grid_search_svr(),
+    )
+
     return dynamic_context.to_context()
 
 if __name__ == "__main__":
@@ -225,10 +278,53 @@ if __name__ == "__main__":
         output_dir=pics_path,
     )
 
-    ReportFiller.plot_decision_tree_metrics(
-        decision_tree_with_scaling=context['decision_tree_with_scaling'],
-        decision_tree_no_scaling=context['decision_tree_no_scaling'],
-        output_dir=pics_path,
+    ReportFiller.plot_basic_metrics(
+        models=[
+            context['ridge_regression'] | {'label': 'Ridge Regression'},
+            context['svr'] | {'label': 'Support Vector Regression'},
+        ],
+        output_path=os.path.join(pics_path, 'simple_models_metrics.pdf')
+    )
+
+    ReportFiller.plot_basic_metrics(
+        models=[
+            context['decision_tree_with_scaling'] | {'label': 'С масштабированием'},
+            context['decision_tree_no_scaling'] | {'label': 'Без масштабирования'},
+        ],
+        output_path=os.path.join(pics_path, 'decision_tree_metrics.pdf')
+    )
+
+    ReportFiller.plot_basic_metrics(
+        models=[
+            context['grid_search_ridge_regression'] | {'label': 'Ridge'},
+            context['grid_search_svr'] | {'label': 'SVR'},
+            context['grid_search_decision_tree'] | {'label': 'DT'},
+        ],
+        output_path=os.path.join(pics_path, 'grid_search_metrics.pdf')
+    )
+
+    ReportFiller.plot_feature_importances(
+        feature_importances=context['decision_tree_with_scaling']['feature_importances'],
+        output_path=os.path.join(pics_path, 'decision_tree_feature_importances.pdf')
+    )
+
+    ReportFiller.plot_feature_importances(
+        feature_importances=context['ridge_regression']['feature_importances'],
+        output_path=os.path.join(pics_path, 'ridge_feature_importances.pdf')
+    )
+
+    ReportFiller.plot_feature_importances(
+        feature_importances=context['svr']['feature_importances'],
+        output_path=os.path.join(pics_path, 'svr_feature_importances.pdf')
+    )
+
+    ReportFiller.plot_grid_search_difference(
+        comparisons=[
+            ("Ridge", context["ridge_regression"], context["grid_search_ridge_regression"]),
+            ("SVR", context["svr"], context["grid_search_svr"]),
+            ("Decision Tree", context["decision_tree_with_scaling"], context["grid_search_decision_tree"]),
+        ],
+        output_path=os.path.join(pics_path, 'grid_search_difference.pdf')
     )
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])

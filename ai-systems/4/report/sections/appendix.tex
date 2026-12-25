@@ -1,0 +1,92 @@
+\section{Листинги обучения простых моделей}
+\label{app:train-simple-models}
+
+\begin{code}
+\caption{Скрипт обучения модели линейной регрессии.}
+\label{lst:train-ridge}
+\begin{minted}{python}
+model = Ridge()
+t0 = time.perf_counter()
+model.fit(train_X, train_y)
+t1 = time.perf_counter()
+pred_y = model.predict(test_X)
+rmse = root_mean_squared_error(test_y, pred_y)
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Скрипт обучения модели опорных векторов.}
+\label{lst:train-svr}
+\begin{minted}{python}
+model = SVR(kernel='linear')
+t0 = time.perf_counter()
+model.fit(train_X, train_y)
+t1 = time.perf_counter()
+pred_y = model.predict(test_X)
+rmse = root_mean_squared_error(test_y, pred_y)
+\end{minted}
+\end{code}
+
+\newpage
+\section{Листинги обучения моделей с помощью Grid Search}
+\label{app:train-grid-search}
+
+\begin{code}
+\caption{Скрипт обучения модели Ridge с помощью Grid Search.}
+\label{lst:train-grid-search-ridge}
+\begin{minted}{python}
+gs = GridSearchCV(
+    Ridge(),
+    param_grid={'alpha': alphas},
+    cv=5,
+    scoring='r2',
+    n_jobs=n_jobs
+)
+t0 = time.perf_counter()
+gs.fit(train_X, train_y)
+t1 = time.perf_counter()
+pred_y = gs.predict(test_X)
+rmse = root_mean_squared_error(test_y, pred_y)
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Скрипт обучения модели SVR с помощью Grid Search.}
+\label{lst:train-grid-search-svr}
+\begin{minted}{python}
+gs = GridSearchCV(
+    SVR(kernel='linear'),
+    param_grid={'C': Cs},
+    cv=5,
+    scoring='r2',
+    n_jobs=n_jobs
+)
+t0 = time.perf_counter()
+gs.fit(train_X, train_y)
+t1 = time.perf_counter()
+pred_y = gs.predict(test_X)
+rmse = root_mean_squared_error(test_y, pred_y)
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Скрипт обучения модели решающего дерева с помощью Grid Search.}
+\label{lst:train-grid-search-decision-tree}
+\begin{minted}{python}
+gs = GridSearchCV(
+    DecisionTreeRegressor(),
+    param_grid={
+        'max_depth': max_depths,
+        'criterion': criterions,
+    },
+    cv=5,
+    scoring='r2',
+    n_jobs=n_jobs
+)
+t0 = time.perf_counter()
+gs.fit(train_X, train_y)
+t1 = time.perf_counter()
+pred_y = gs.predict(test_X)
+rmse = root_mean_squared_error(test_y, pred_y)
+\end{minted}
+\end{code}
