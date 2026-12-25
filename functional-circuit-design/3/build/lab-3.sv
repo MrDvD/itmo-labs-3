@@ -237,12 +237,14 @@ module multiply_module_testbench;
 endmodule
 
 module sqrt_module_testbench;
-	bit clk, start, done;
+	bit clk, start, done, reset;
 	reg [15:0] x, y;
 	
-	bit start_sub, done_sub;
-	reg [15:0] a_sub, b_sub, c_sub;
+	bit start_sub, done_sub, ready_sub, stall_out;
+	reg [15:0] a_sub_sqrt, b_sub_sqrt, c_sub_sqrt;
+	reg [15:0] a_sub_queue, b_sub_queue;
 	reg [15:0] idx, idx_done;
+	reg [2:0] stage_idx_in, stage_idx_out;
 	
 	reg [15:0] test_data [2][10] = '{
 		'{16'd0, 16'd1, 16'd2, 16'd3, 16'd4, 16'd9, 16'd15, 16'd16, 16'd25, 16'd65535},
@@ -250,6 +252,9 @@ module sqrt_module_testbench;
 	};
 	
 	initial begin
+		reset = 1;
+		#3
+		reset = 0;
 		idx = 0;
 		start = 0;
 		idx_done = 0;
@@ -258,17 +263,17 @@ module sqrt_module_testbench;
 	always #10 clk = ~clk;
 	
 	always @(posedge clk) begin
-		if (idx < 10) begin
+		if (!stall_out && idx < 10) begin
 			idx += 1;
 		end
 	end
 
 	always @(idx) begin
-		if (idx < 10) begin
+		start = 0;
+		x = 16'd0;
+		if (!stall_out && idx < 10) begin
 			start = 1;
 			x = test_data[0][idx];
-		end else begin
-			start = 0;
 		end
 	end
 	
@@ -284,16 +289,59 @@ module sqrt_module_testbench;
 		.x(x), .y(y),
 		
 		.start_sub(start_sub), .done_sub(done_sub),
-		.x_sub_arg(a_sub), .b_sub_arg(b_sub),
-		.x_sub_res(c_sub)
+		.x_sub_arg(a_sub_sqrt), .b_sub_arg(b_sub_sqrt),
+		.x_sub_res(c_sub_sqrt),
+		
+		.stage_idx_in(stage_idx_out),
+		.stage_idx_out(stage_idx_in),
+
+		.stall_in(1'b0),
+		.stall_out(stall_out)
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(16),
+		.Q_LENGTH(8)
+	) a_queue (
+		.clk(clk),
+		.reset(reset),
+		.insert(start_sub),
+		.request(ready_sub),
+		.data_in(a_sub_sqrt),
+		.data_out(a_sub_queue)
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(16),
+		.Q_LENGTH(8)
+	) b_queue (
+		.clk(clk),
+		.reset(reset),
+		.insert(start_sub),
+		.request(ready_sub),
+		.data_in(b_sub_sqrt),
+		.data_out(b_sub_queue)
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(3),
+		.Q_LENGTH(8)
+	) num_queue (
+		.clk(clk),
+		.reset(reset),
+		.insert(start_sub),
+		.request(ready_sub),
+		.data_in(stage_idx_in),
+		.data_out(stage_idx_out)
 	);
 	
 	summator_pipelined sum_instance(
 		.clk(clk),
 		.start(start_sub),
 		.done(done_sub),
-		.a(a_sub), .b(b_sub),
-		.c(c_sub)
+		.ready(ready_sub),
+		.a(a_sub_queue), .b(b_sub_queue),
+		.c(c_sub_sqrt)
 	);
 endmodule
 
@@ -420,6 +468,7 @@ module summator_pipelined
 	input wire clk,
 	input wire start,
 	output bit done,
+	output bit ready,
 	input reg [15:0] a, b,
 	output reg [15:0] c
 );
@@ -438,7 +487,9 @@ module summator_pipelined
 	always @* begin
 		c_buf_next = c_buf;
 		done_next = 1'b0;
+		ready = 1'b1;
 		if (start) begin
+			ready = 1'b0;
 			c_buf_next = c_res;
 			done_next = 1'b1;
 		end
@@ -579,14 +630,16 @@ module sqrt_minor_stage1
 	output reg [15:0] b_sub_arg,
 	input wire [15:0] x_sub_res
 );
-	typedef enum bit {
+	typedef enum bit [1:0] {
 		IDLE,
-		SUB_WAIT
+		WAIT,
+		OUTPUT
 	} state_t;
 
 	state_t state, state_next;
 
 	bit [15:0] b, next_x_out, next_y_out;
+	bit [15:0] shared_resource_result, next_shared_resource_result;
 	bit need_sub, next_valid_out;
 
 	assign b = (y_in << 1) | M_MASK;
@@ -596,11 +649,16 @@ module sqrt_minor_stage1
 
 	always @* begin
 		state_next = state;
+		next_shared_resource_result = shared_resource_result;
 		next_x_out = 16'b0;
 		next_y_out = 16'b0;
 		next_valid_out = 1'b0;
 		start_sub = 1'b0;
 		stall_out = 1'b0;
+
+		if (done_sub) begin
+			next_shared_resource_result = x_sub_res;
+		end
 
 		case (state)
 			IDLE: begin
@@ -608,7 +666,7 @@ module sqrt_minor_stage1
 					if (need_sub) begin
 						stall_out = 1'b1;
 						start_sub = 1'b1;
-						state_next = SUB_WAIT;
+						state_next = WAIT;
 					end else begin
 						next_x_out = x_in;
 						next_y_out = y_in;
@@ -617,26 +675,31 @@ module sqrt_minor_stage1
 				end
 			end
 
-			SUB_WAIT: begin
+			// adding 1 cycle delay
+			// so shared_resource_result is updated
+			// before OUTPUT state
+			WAIT: begin
 				stall_out = 1'b1;
-				start_sub = 1'b1;
 				if (done_sub) begin
-					stall_out = 1'b0;
-					start_sub = 1'b0;
-					next_x_out = x_sub_res;
-					next_y_out = y_in | M_MASK;
-					next_valid_out = valid_in;
-					state_next = IDLE;
+					state_next = OUTPUT;
 				end
+			end
+
+			OUTPUT: begin
+				next_x_out = shared_resource_result;
+				next_y_out = y_in | M_MASK;
+				next_valid_out = valid_in;
+				state_next = IDLE;
 			end
 
 			default: state_next = IDLE;
 		endcase
 	end
 
-	always @(posedge clk) begin
-		state <= state_next;
+	always @(posedge clk) begin	
+		shared_resource_result <= next_shared_resource_result;
 		if (!stall_in) begin
+			state <= state_next;
 			valid_out <= next_valid_out;
 			x_out <= next_x_out;
 			y_out <= next_y_out;
@@ -645,7 +708,7 @@ module sqrt_minor_stage1
 endmodule
 
 module sqrt_major_stage #(
-	parameter reg [15:0] M_MASK = 16'h4000
+	parameter reg [15:0] M_MASK
 ) (
 	input wire clk,
 	input wire stall_in,
@@ -701,69 +764,76 @@ module sqrt_major_stage #(
 	);
 endmodule
 
-module parameterized_binary_mutex
+module shift_registers_queue
 #(
-	parameter int NUM_REQS,
-	parameter int REQ_WIDTH
+	parameter int REG_WIDTH,
+	parameter int Q_LENGTH
 )
 (
 	input wire clk,
-	input wire req [0:NUM_REQS-1],
-	input wire [REQ_WIDTH-1:0] req_a [0:NUM_REQS-1],
-	input wire [REQ_WIDTH-1:0] req_b [0:NUM_REQS-1],
-	output bit start,
-	output reg [REQ_WIDTH-1:0] a_arg_out,
-	output reg [REQ_WIDTH-1:0] b_arg_out,
-	input wire done,
-	output bit stage_done [0:NUM_REQS-1]
+	input wire reset,
+	input wire insert,
+	input wire request,
+	input wire [REG_WIDTH-1:0] data_in,
+	output reg [REG_WIDTH-1:0] data_out
 );
-	typedef enum bit {
-		FREE,
-		BUSY
-	} state_t;
+	reg [REG_WIDTH-1:0] queue [0:Q_LENGTH-1], queue_next [0:Q_LENGTH-1];
+	reg [REG_WIDTH-1:0] next_data_out;
+	int size, size_next;
+	bit full, empty;
 
-	state_t state, state_next;
-	reg [$clog2(NUM_REQS)-1:0] owner, owner_next;
+	assign full = (size == Q_LENGTH);
+	assign empty = (size == 0);
 
 	always @* begin
-		state_next = state;
-		owner_next = owner;
+		next_data_out = {REG_WIDTH{1'b0}};
+		size_next = size;
+		queue_next = queue;
 
-		start = 1'b0;
-		a_arg_out = {REQ_WIDTH{1'b0}};
-		b_arg_out = {REQ_WIDTH{1'b0}};
-
-		for (int k = 0; k < NUM_REQS; k++) begin
-			stage_done[k] = 1'b0;
-		end
-
-		case (state)
-			FREE: begin
-				for (int k = NUM_REQS - 1; k >= 0; k--) begin
-					if (req[k]) begin
-						owner_next = k;
-						state_next = BUSY;
+		case ({request, insert})
+			2'b00: begin
+				// do nothing
+			end
+			2'b01: begin
+				if (!full) begin
+					for (int k = Q_LENGTH - 1; k > 0; k--) begin
+						queue_next[k] = queue[k - 1];
 					end
+					queue_next[0] = data_in;
+					size_next = size + 1;
 				end
 			end
-
-			BUSY: begin
-				start = 1'b1;
-				a_arg_out = req_a[owner];
-				b_arg_out = req_b[owner];
-				if (done) begin
-					stage_done[owner] = 1'b1;
-					state_next = FREE;
+			2'b10: begin
+				if (!empty) begin
+					for (int k = 0; k < Q_LENGTH - 1; k++) begin
+						queue_next[k] = queue[k + 1];
+					end
+					next_data_out = queue[size - 1];
+					size_next = size - 1;
 				end
 			end
-
-			default: state_next = FREE;
+			2'b11: begin
+				if (!empty) begin
+					for (int k = Q_LENGTH - 1; k > 0; k--) begin
+						queue_next[k] = queue[k - 1];
+					end
+					queue_next[0] = data_in;
+					next_data_out = queue[size - 1];
+				end
+			end
 		endcase
 	end
 
-	always @(posedge clk) begin
-		state <= state_next;
-		owner <= owner_next;
+	always @(posedge clk, posedge reset) begin
+		if (reset) begin
+			size <= 0;
+			data_out <= 0;
+			foreach (queue[i]) queue[i] <= '0;
+		end else begin
+			size <= size_next;
+			data_out <= next_data_out;
+			queue <= queue_next;
+		end
 	end
 endmodule
 
@@ -779,6 +849,8 @@ module square_root_pipelined (
 	output reg [15:0] x_sub_arg,
 	output reg [15:0] b_sub_arg,
 	input reg [15:0] x_sub_res,
+	input wire [2:0] stage_idx_in,
+	output bit [2:0] stage_idx_out,
 	
 	input wire stall_in,
 	output wire stall_out
@@ -790,9 +862,11 @@ module square_root_pipelined (
 	bit stall_down [0:8];
 
 	reg stage_start_sub [0:7];
+	bit stage_idx_queued [0:7], next_stage_idx_queued [0:7];
 	bit stage_done_sub [0:7];
 	reg [15:0] stage_x_arg [0:7];
 	reg [15:0] stage_b_arg [0:7];
+	int stage_idx_out_next;
 
 	assign valid_bus[0] = start;
 	assign x_bus[0] = x;
@@ -806,6 +880,38 @@ module square_root_pipelined (
 		end
 		done = valid_bus[8];
 		y = valid_bus[8] ? y_bus[8] : 16'b0;
+	end
+
+	// enqueueing the arguments for summator
+	always @* begin
+		next_stage_idx_queued = stage_idx_queued;
+		stage_idx_out_next = -1;
+		stage_idx_out = 3'b0;
+		start_sub = 1'b0;
+		x_sub_arg = 16'b0;
+		b_sub_arg = 16'b0;
+
+		for (int k = 0; k < 8; k++) begin
+			if (!stage_idx_queued[k] && stage_start_sub[k]) begin
+				next_stage_idx_queued[k] = 1'b1;
+			end
+			if (stage_idx_queued[k]) begin
+				stage_idx_out_next = k;
+			end
+		end
+		if (stage_idx_out_next != -1) begin
+			stage_idx_out = stage_idx_out_next;
+			next_stage_idx_queued[stage_idx_out] = 1'b0;
+			start_sub = 1'b1;
+			x_sub_arg = stage_x_arg[stage_idx_out];
+			b_sub_arg = stage_b_arg[stage_idx_out];
+		end else begin
+			
+		end
+	end
+
+	always @(posedge clk) begin
+		stage_idx_queued <= next_stage_idx_queued;
 	end
 
 	genvar i;
@@ -833,21 +939,6 @@ module square_root_pipelined (
 			);
 		end
 	endgenerate
-
-	parameterized_binary_mutex #(
-		.NUM_REQS(8),
-		.REQ_WIDTH(16)
-	) mtx (
-		.clk(clk),
-		.req(stage_start_sub),
-		.req_a(stage_x_arg),
-		.req_b(stage_b_arg),
-		.start(start_sub),
-		.a_arg_out(x_sub_arg),
-		.b_arg_out(b_sub_arg),
-		.done(done_sub),
-		.stage_done(stage_done_sub)
-	);
 endmodule
 
 module cbrt_minor_stage0 (
@@ -1079,7 +1170,7 @@ module cbrt_minor_stage3 #(
 
 	reg [15:0] next_x_out, next_y_out;
 	reg [31:0] next_b_buf, b_shifted;
-	bit next_valid_out;
+	bit next_valid_out, need_sub;
 
 	assign b_shifted = (b_buf_in + 32'd1) << S_VAL;
 	assign need_sub = x_in >= b_shifted;
@@ -1246,21 +1337,6 @@ module cbrt_major_stage #(
 		.b_sub_arg(b_sub_arg),
 		.x_sub_res(x_sub_res)
 	);
-
-	parameterized_binary_mutex #(
-		.NUM_REQS(2),
-		.REQ_WIDTH(16)
-	) mtx (
-		.clk(clk),
-		.req(start_mul_bus),
-		.req_a(a_mul_bus),
-		.req_b(b_mul_bus),
-		.start(start_mul),
-		.a_arg_out(a_mul_arg),
-		.b_arg_out(b_mul_arg),
-		.done(done_mul),
-		.stage_done(done_mul_bus)
-	);
 endmodule
 
 module cubic_root_pipelined (
@@ -1345,36 +1421,6 @@ module cubic_root_pipelined (
 			);
 		end
 	endgenerate
-
-	parameterized_binary_mutex #(
-		.NUM_REQS(6),
-		.REQ_WIDTH(16)
-	) mtx_mul (
-		.clk(clk),
-		.req(stage_start_mul),
-		.req_a(stage_a_mul),
-		.req_b(stage_b_mul),
-		.start(start_mul),
-		.a_arg_out(a_mul_arg),
-		.b_arg_out(b_mul_arg),
-		.done(done_mul),
-		.stage_done(stage_done_mul)
-	);
-
-	parameterized_binary_mutex #(
-		.NUM_REQS(6),
-		.REQ_WIDTH(16)
-	) mtx_sub (
-		.clk(clk),
-		.req(stage_start_sub),
-		.req_a(stage_x_arg),
-		.req_b(stage_b_arg),
-		.start(start_sub),
-		.a_arg_out(x_sub_arg),
-		.b_arg_out(b_sub_arg),
-		.done(done_sub),
-		.stage_done(stage_done_sub)
-	);
 endmodule
 
 module function_result_pipelined (
