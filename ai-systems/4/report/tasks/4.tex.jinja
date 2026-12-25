@@ -1,9 +1,27 @@
 \subsection{Обучение решающего дерева}
 
-\subsubsection{Обучение без масштабирования признаков}
+Для обучения модели решающего дерева был использован алгоритм \path{sklearn.tree.DecisionTreeRegressor}.\cite{sklearn_decision_tree} Код, реализующий обучение модели, приведён в листинге \ref{lst:train-decision-tree}.
 
-\dots
+\begin{code}
+\caption{Скрипт обучения модели решающего дерева.}
+\label{lst:train-decision-tree}
+\begin{minted}{python}
+model = DecisionTreeRegressor(random_state=random_state)
+t0 = time.perf_counter()
+model.fit(train_X, train_y)
+t1 = time.perf_counter()
+pred_y = model.predict(test_X)
+rmse = root_mean_squared_error(test_y, pred_y)
+\end{minted}
+\end{code}
 
-\subsubsection{Обучение с масштабированием признаков}
+После обучения модели на выборках с масштабированием и без масштабирования признаков, было получено следующие значения метрик на тестовой выборке, которые представлены на рисунке \ref{fig:decision-tree-metrics}.
 
-\dots
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/decision_tree_metrics.pdf}
+    \caption{Значения метрик RMSE и времени обучения модели решающего дерева на тестовой выборке.}
+    \label{fig:decision-tree-metrics}
+\end{figure}
+
+Опираясь на рисунок \ref{fig:decision-tree-metrics}, можно сделать вывод, что масштабирование признаков не оказывает существенного влияния ни на качество модели, ни на время её обучения.

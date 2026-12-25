@@ -1,17 +1,14 @@
-import json
 import os
 import lib.config as config
 from lib.artifacts import ArtifactsFiller
 from typing import Any, Dict
 import pandas as pd
+from lib.context import ContextCache
 from lib.report import ReportFiller
+from pandas import DataFrame
 
-def generate_context(target: str) -> Dict[str, Any]:
-    context: Dict[str, Any] = {
-        'version': cfg['context_version'],
-    }
-
-    region_name = {
+REGION_NAME = {
+    int(k): v for k, v in {
         '2661': 'Санкт-Петербург',
         '3446': 'Ленинградская область',
         '3': 'Москва',
@@ -96,76 +93,108 @@ def generate_context(target: str) -> Dict[str, Any]:
         '4963': 'Приморский край',
         '1901': 'Сахалинская область',
         '61888': 'Ненецкий автономный округ'
-    }
+    }.items()
+}
 
-    region_name = {
-        int(k): v for k, v in region_name.items() 
-    }
+def build_context(
+    context_base: Dict[str, Any],
+    dynamic_context: ContextCache,
+    df: DataFrame,
+) -> Dict[str, Any]:
+    versions: Dict[str, Any] = cfg["context_versions"]
 
-    context, processed_df = ReportFiller.preprocess_data(
-        context,
+    processed_data_context, processed_data = ReportFiller.preprocess_data(
         df,
         region=5282,
-        region_name=region_name,
+        region_name=REGION_NAME,
     )
 
-    context['processed_target'] = processed_df[target].tolist()
+    def get_preprocessed_data() -> Dict[str, Any]:
+        return processed_data_context
 
-    scaled_train_X, scaled_test_X, train_y, test_y = ReportFiller.prepare_for_ml(
-        processed_df,
+    preprocessed_data = dynamic_context.get_or_compute(
+        key="preprocessed_data",
+        version=versions.get("preprocessed_data", versions["default"]),
+        compute_fn=lambda: get_preprocessed_data(),
+    )
+
+    scaled_train_X, scaled_test_X, scaled_train_y, scaled_test_y = ReportFiller.prepare_for_ml(
+        processed_data,
         target=target,
         random_state=cfg['random_state'],
         do_scale=True
     )
 
-    print("Training Ridge Regression model...")
-    context = ReportFiller.train_ridge_regression(
-        context,
-        scaled_train_X,
-        train_y,
-        scaled_test_X,
-        test_y
+    def get_ridge_regression() -> Dict[str, Any]:
+        print("Training Ridge Regression model...")
+        return ReportFiller.train_ridge_regression(
+            scaled_train_X,
+            scaled_train_y,
+            scaled_test_X,
+            scaled_test_y
+        )
+
+    ridge_regression = dynamic_context.get_or_compute(
+        key="ridge_regression",
+        version=versions.get("ridge_regression", versions["default"]),
+        compute_fn=lambda: get_ridge_regression(),
     )
 
-    print("Training Support Vector Regression model...")
-    context = ReportFiller.train_svr(
-        context,
-        scaled_train_X,
-        train_y,
-        scaled_test_X,
-        test_y
+    def get_svr() -> Dict[str, Any]:
+        print("Training Support Vector Regression model...")
+        return ReportFiller.train_svr(
+            scaled_train_X,
+            scaled_train_y,
+            scaled_test_X,
+            scaled_test_y
+        )
+
+    svr = dynamic_context.get_or_compute(
+        key="svr",
+        version=versions.get("svr", versions["default"]),
+        compute_fn=lambda: get_svr(),
     )
 
-    print("Training Decision Tree model (with scaling)...")
-    context = ReportFiller.train_decision_tree(
-        context,
-        scaled_train_X,
-        train_y,
-        scaled_test_X,
-        test_y,
-        random_state=cfg['random_state'],
-        key='decision_tree_with_scaling'
+    def get_decision_tree_with_scaling() -> Dict[str, Any]:
+        print("Training Decision Tree model (with scaling)...")
+        return ReportFiller.train_decision_tree(
+            scaled_train_X,
+            scaled_train_y,
+            scaled_test_X,
+            scaled_test_y,
+            random_state=cfg['random_state'],
+        )
+
+    decision_tree_with_scaling = dynamic_context.get_or_compute(
+        key="decision_tree_with_scaling",
+        version=versions.get("decision_tree_with_scaling", versions["default"]),
+        compute_fn=lambda: get_decision_tree_with_scaling(),
     )
 
-    original_train_X, original_test_X, train_y, test_y = ReportFiller.prepare_for_ml(
-        processed_df,
+    original_train_X, original_test_X, original_train_y, original_test_y = ReportFiller.prepare_for_ml(
+        processed_data,
         target=target,
         random_state=cfg['random_state'],
         do_scale=False
     )
 
-    print("Training Decision Tree model (without scaling)...")
-    context = ReportFiller.train_decision_tree(
-        context,
-        train_X=original_train_X,
-        train_y=train_y,
-        test_X=original_test_X,
-        test_y=test_y,
-        random_state=cfg['random_state'],
-        key='decision_tree_no_scaling'
+    def get_decision_tree_no_scaling() -> Dict[str, Any]:
+        print("Training Decision Tree model (without scaling)...")
+        return ReportFiller.train_decision_tree(
+            original_train_X,
+            original_train_y,
+            original_test_X,
+            original_test_y,
+            random_state=cfg['random_state'],
+        )
+
+    decision_tree_no_scaling = dynamic_context.get_or_compute(
+        key="decision_tree_no_scaling",
+        version=versions.get("decision_tree_no_scaling", versions["default"]),
+        compute_fn=lambda: get_decision_tree_no_scaling(),
     )
-    
-    return context
+
+    return dynamic_context.to_context()
 
 if __name__ == "__main__":
     cfg = config.load('config.yml')
@@ -177,28 +206,29 @@ if __name__ == "__main__":
     df = pd.read_csv('/tmp/rus_real_estate.csv', sep=',')
     target = cfg['target_column']
 
-    if cfg['generate_context']:
-        context = generate_context(target)
-        with open('temp/context.json', 'w') as f:
-            json.dump(context, f, indent=4)
-    else:
-        if os.path.exists('temp/context.json'):
-            with open('temp/context.json', 'r') as f:
-                context = json.load(f)
-                if cfg['context_version'] != context['version']:
-                    print("Context version mismatch. Generating new context.")
-                    context = generate_context(target)
-                    with open('temp/context.json', 'w') as f:
-                        json.dump(context, f, indent=4)
-        else:
-            context = generate_context(target)
-            with open('temp/context.json', 'w') as f:
-                json.dump(context, f, indent=4)
+    context_builder = ContextCache(
+        cache_path='temp/context_dynamic.json',
+        force_regenerate=cfg['generate_context'],
+    )
+
+    context: Dict[str, Any] = dict()
+    context = build_context(
+        context,
+        context_builder,
+        df,
+    )
+    context_builder.save()
 
     ReportFiller.plot_target_distribution(
-        context['processed_target'],
+        context['preprocessed_data']['processed_target'],
         target_name='Price',
-        output_dir=pics_path
+        output_dir=pics_path,
+    )
+
+    ReportFiller.plot_decision_tree_metrics(
+        decision_tree_with_scaling=context['decision_tree_with_scaling'],
+        decision_tree_no_scaling=context['decision_tree_no_scaling'],
+        output_dir=pics_path,
     )
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])

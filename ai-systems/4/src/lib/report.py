@@ -14,7 +14,6 @@ from sklearn.metrics import root_mean_squared_error
 class ReportFiller:
     @staticmethod
     def preprocess_data(
-        context: Dict[str, Any],
         df: DataFrame,
         region: int,
         region_name: Dict[int, str],
@@ -45,15 +44,14 @@ class ReportFiller:
 
         res = sci.stats.normaltest(selected_df[target])
 
-        new_context = context.copy()
-        new_context['preprocessed_data'] = {
+        return {
             'top_regions': top_regions,
             'normal_test': {
                 'statistic': res.statistic,
                 'pvalue': res.pvalue,
             },
-        }
-        return new_context, selected_df
+            'processed_target': selected_df[target].tolist(),
+        }, selected_df
 
     @staticmethod
     def plot_target_distribution(target: List[float], target_name: str, output_dir: str) -> None:
@@ -88,7 +86,6 @@ class ReportFiller:
 
     @staticmethod
     def train_ridge_regression(
-        context: Dict[str, Any],
         train_X: DataFrame,
         train_y: DataFrame,
         test_X: DataFrame,
@@ -101,16 +98,13 @@ class ReportFiller:
         pred_y = model.predict(test_X)
         rmse = root_mean_squared_error(test_y, pred_y)
 
-        new_context = context.copy()
-        new_context['ridge_regression'] = {
+        return {
             'rmse': rmse,
             'train_time': t1 - t0,
         }
-        return new_context
 
     @staticmethod
     def train_svr(
-        context: Dict[str, Any],
         train_X: DataFrame,
         train_y: DataFrame,
         test_X: DataFrame,
@@ -123,22 +117,18 @@ class ReportFiller:
         pred_y = model.predict(test_X)
         rmse = root_mean_squared_error(test_y, pred_y)
 
-        new_context = context.copy()
-        new_context['svr'] = {
+        return {
             'rmse': rmse,
             'train_time': t1 - t0,
         }
-        return new_context
 
     @staticmethod
     def train_decision_tree(
-        context: Dict[str, Any],
         train_X: DataFrame,
         train_y: DataFrame,
         test_X: DataFrame,
         test_y: DataFrame,
         random_state: int,
-        key: str
     ) -> Dict[str, Any]:
         model = DecisionTreeRegressor(random_state=random_state)
         t0 = time.perf_counter()
@@ -147,12 +137,39 @@ class ReportFiller:
         pred_y = model.predict(test_X)
         rmse = root_mean_squared_error(test_y, pred_y)
 
-        new_context = context.copy()
-        new_context[key] = {
+        return {
             'rmse': rmse,
             'train_time': t1 - t0,
         }
-        return new_context
+
+    @staticmethod
+    def plot_decision_tree_metrics(
+        decision_tree_with_scaling: Dict[str, float],
+        decision_tree_no_scaling: Dict[str, float],
+        output_dir: str
+    ) -> None:
+        configs = [
+            ('RMSE', 'rmse', 'RMSE'),
+            ('Время обучения (сек)', 'train_time', 'Секунды'),
+        ]
+        labels = ['С масштабированием', 'Без масштабирования']
+        values_by_metric = [
+            [decision_tree_with_scaling['rmse'], decision_tree_no_scaling['rmse']],
+            [decision_tree_with_scaling['train_time'], decision_tree_no_scaling['train_time']],
+        ]
+
+        fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+
+        for ax, (title, _, ylabel), vals in zip(axes, configs, values_by_metric):
+            bars = ax.bar(labels, vals, color=['blue', 'green'], alpha=0.7)
+            ax.set_title(title)
+            ax.set_ylabel(ylabel)
+            ax.grid(axis='y', alpha=0.75)
+            ax.bar_label(bars, fmt='%.4g', padding=3)
+
+        fig.tight_layout()
+        fig.savefig(f'{output_dir}/decision_tree_metrics.pdf')
+        plt.close(fig)
 
     @staticmethod
     def grid_search_ridge(

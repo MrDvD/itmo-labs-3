@@ -4,4 +4,5 @@ report:
 target_column: price
 random_state: 88275
 generate_context: false
-context_version: 1
+context_versions:
+    default: 2
