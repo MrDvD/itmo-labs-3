@@ -1,0 +1,31 @@
+\section{Задание}
+
+\begin{enumerate}[label=\textbf{Task \arabic*:}, leftmargin=*]
+
+\item \textit{[3 балла]} \textbf{Случайный лес.}
+
+Выполните собственную программную реализацию случайного леса для задачи многоклассовой классификации на датасете из предыдущих лабораторных работ (ЛР1--ЛР3):
+\begin{itemize}
+    \item \textit{Допускается} использование \texttt{sklearn.tree.DecisionTreeClassifier} и \texttt{sklearn.tree.DecisionTreeRegressor}
+    \item \textit{Запрещается} использование готовых классов леса, \texttt{BaggingClassifier} и \texttt{BaggingRegressor}.
+    \item Реализуйте класс \texttt{MyRandomForest} --- наследник \texttt{BaseEstimator} --- с гиперпараметрами по умолчанию (\texttt{n\_estimators=100}, \texttt{max\_features}, \texttt{min\_samples\_split}, \texttt{min\_samples\_leaf}, \texttt{max\_depth} и др.) и обязательными методами \texttt{fit}, \texttt{predict}, \texttt{predict\_proba}.
+    \item Выберите функцию потерь и метрику качества, обоснуйте выбор.
+    \item Проведите EDA и предобработку данных (очистка пропусков, шумов, аномалий и т.\,п.).
+    \item Обучите \texttt{MyRandomForest} и \texttt{RandomForestClassifier} из \texttt{sklearn} с параметрами по умолчанию, сравните результаты на тестовой выборке и сформулируйте \textbf{выводы}.
+\end{itemize}
+
+\item \textit{[4 балла]} \textbf{Градиентный бустинг и интерпретация моделей.}
+
+На датасете из ЛР1--ЛР3 (целевая переменная и признаки для задачи классификации) выполните следующие этапы:
+\begin{itemize}
+    \item Сформируйте выборки \texttt{X\_train}, \texttt{X\_valid}, \texttt{X\_test}, \texttt{y\_train}, \texttt{y\_valid}, \texttt{y\_test}.
+    \item Оцените базовый \texttt{CatBoostClassifier} <<из коробки>> (по \texttt{ROC-AUC}).
+    \item Разбейте \texttt{X\_valid}, \texttt{y\_valid} пополам на \texttt{valid1} (для ранней остановки, \texttt{early\_stopping\_rounds=30}, \texttt{eval\_metric='AUC'}) и \texttt{valid2} (для оценки качества), проверьте изменение метрики на \texttt{valid2} и \texttt{train}.
+    \item Исследуйте влияние \texttt{learning\_rate=0.05} и \texttt{max\_depth=8} (удалось ли улучшить метрику в 3-м знаке), затем выполните подбор гиперпараметров с помощью \textbf{Optuna} или \textbf{Hyperopt}.
+    \item Проанализируйте выбор порога классификации: постройте \texttt{PR}-кривую и зависимость \texttt{F1} от порога, вычислите \texttt{PR-AUC}, \texttt{precision}, \texttt{recall}, \texttt{F1} при пороге по умолчанию и сравните с <<однофичевым>> классификатором.
+    \item Проверьте сохранение и загрузку модели (\texttt{.cb}), сохранность важности признаков, имён признаков и числа деревьев; выполните экспорт в \textbf{ONNX} и \textbf{PMML}, а также просмотр структуры дерева (\texttt{plot\_tree}).
+    \item Постройте интерпретацию предсказаний с помощью \textbf{SHAP} (\texttt{TreeExplainer}, \texttt{waterfall}-графики для объектов валидации).
+    \item Сравните \texttt{CatBoostClassifier} с другими реализациями бустинга над деревьями: \texttt{GradientBoostingClassifier}, \texttt{HistGradientBoostingClassifier}, \texttt{LGBMClassifier} (с визуализацией дерева и обсуждением \texttt{num\_leaves}) и \texttt{XGBClassifier}.
+\end{itemize}
+
+\end{enumerate}
