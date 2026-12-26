@@ -1,0 +1,23 @@
+\subsection{Подготовка данных для построения модели}
+\label{sec:preprocessing}
+
+После первичной обработки данных была проведена подготовка данных для построения модели, а именно:
+\begin{itemize}
+    \item Разделение данных на обучающую и тестовую выборки в соотношении 70\% к 30\%;
+    \item Масштабирование признаков с помощью стандартизации.
+\end{itemize}
+
+Результирующий скрипт приведён в листинге \ref{lst:prepare-for-ml}.
+
+\begin{code}
+\caption{Скрипт подготовки данных для построения модели.}
+\label{lst:prepare-for-ml}
+\begin{minted}{python}
+X, y = df.drop(columns=[target]).copy(), df[target].copy()
+train_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.3, random_state=random_state)
+pipe = Pipeline([( 'scaler', StandardScaler())])
+pipe.fit(train_X)
+scaled_train_X = DataFrame(pipe.transform(train_X))
+scaled_test_X = DataFrame(pipe.transform(test_X))
+\end{minted}
+\end{code}

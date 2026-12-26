@@ -1,0 +1,21 @@
+\subsection{Улучшение моделей с помощью Grid Search}
+
+Для поиска и обучения упомянутых ранее моделей был использован алгоритм \path{sklearn.model_selection.GridSearchCV}.\cite{sklearn_grid_search} Код, реализующий обучение моделей, приведён в листингах \ref{lst:train-grid-search-ridge}, \ref{lst:train-grid-search-svr} и \ref{lst:train-grid-search-decision-tree} приложения \ref{app:train-grid-search}.
+
+После обучения моделей на выборках с масштабированием было получено следующие значения метрик на тестовой выборке, которые представлены на рисунке \ref{fig:grid-search-metrics}.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/grid_search_metrics.pdf}
+    \caption{Значения метрик RMSE и времени поиска улучшенных моделей на тестовой выборке.}
+    \label{fig:grid-search-metrics}
+\end{figure}
+
+Для наглядности на рисунке \ref{fig:grid-search-difference} представлены значения метрик RMSE и времени обучения моделей, обученных с помощью Grid Search, относительно моделей, обученных без него.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/grid_search_difference.pdf}
+    \caption{Значения метрик RMSE и времени обучения моделей, обученных с помощью Grid Search и без него.}
+    \label{fig:grid-search-difference}
+\end{figure}

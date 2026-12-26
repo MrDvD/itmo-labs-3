@@ -19,11 +19,6 @@ RUN curl -sL https://github.com/mikefarah/yq/releases/download/${VERSION}/yq_${P
     tar -xzf - -C /usr/local/bin ./yq_${PLATFORM} && \
     mv /usr/local/bin/yq_${PLATFORM} /usr/local/bin/yq
 
-# download dataset
-RUN mkdir -p /lab && \
-    curl -L https://archive.ics.uci.edu/static/public/320/student+performance.zip -o /lab/dataset.zip && \
-    unzip /lab/dataset.zip -d /lab && \
-    unzip /lab/student.zip -d /lab && \
-    rm /lab/dataset.zip && \
-    rm /lab/student.zip && \
-    rm /lab/.student.zip_old
+COPY rus_real_estate.zip /tmp/rus_real_estate.zip
+RUN unzip /tmp/rus_real_estate.zip -d /tmp && \
+    rm /tmp/rus_real_estate.zip
