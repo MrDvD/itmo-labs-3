@@ -306,7 +306,7 @@ module sqrt_module_testbench;
 		.clk(clk),
 		.reset(reset),
 		.insert(enqueue_sub),
-		.request(1'b1),
+		.request(enqueue_sub),
 		.data_in(a_sub_sqrt),
 		.data_out(a_sub_queue)
 	);
@@ -318,7 +318,7 @@ module sqrt_module_testbench;
 		.clk(clk),
 		.reset(reset),
 		.insert(enqueue_sub),
-		.request(1'b1),
+		.request(enqueue_sub),
 		.data_in(b_sub_sqrt),
 		.data_out(b_sub_queue)
 	);
@@ -635,7 +635,6 @@ module sqrt_minor_stage1
 	state_t state, state_next;
 
 	bit [15:0] b, next_x_out, next_y_out;
-	bit [15:0] shared_resource_result, next_shared_resource_result;
 	bit need_sub, next_valid_out;
 
 	assign b = (y_in << 1) | M_MASK;
@@ -645,16 +644,11 @@ module sqrt_minor_stage1
 
 	always @* begin
 		state_next = state;
-		next_shared_resource_result = shared_resource_result;
 		next_x_out = 16'b0;
 		next_y_out = 16'b0;
 		next_valid_out = 1'b0;
 		start_sub = 1'b0;
 		stall_out = 1'b0;
-
-		if (done_sub) begin
-			next_shared_resource_result = x_sub_res;
-		end
 
 		case (state)
 			IDLE: begin
@@ -671,21 +665,15 @@ module sqrt_minor_stage1
 				end
 			end
 
-			// adding 1 cycle delay
-			// so shared_resource_result is updated
-			// before OUTPUT state
 			WAIT: begin
 				stall_out = 1'b1;
 				if (done_sub) begin
-					state_next = OUTPUT;
+					stall_out = 1'b0;
+					next_x_out = x_sub_res;
+					next_y_out = y_in | M_MASK;
+					next_valid_out = valid_in;
+					state_next = IDLE;
 				end
-			end
-
-			OUTPUT: begin
-				next_x_out = shared_resource_result;
-				next_y_out = y_in | M_MASK;
-				next_valid_out = valid_in;
-				state_next = IDLE;
 			end
 
 			default: state_next = IDLE;
@@ -693,7 +681,6 @@ module sqrt_minor_stage1
 	end
 
 	always @(posedge clk) begin	
-		shared_resource_result <= next_shared_resource_result;
 		if (!stall_in) begin
 			state <= state_next;
 			valid_out <= next_valid_out;
@@ -882,6 +869,8 @@ module square_root_pipelined (
 	// enqueueing the arguments for summator
 	always @* begin
 		next_stage_idx_queued = stage_idx_queued;
+		stage_sub_result_next = stage_sub_result;
+		stage_done_sub_next = stage_done_sub;
 		stage_idx_out_next = -1;
 		stage_idx_out = 3'b0;
 		start_sub = 1'b0;
@@ -891,6 +880,7 @@ module square_root_pipelined (
 		for (int k = 0; k < 8; k++) begin
 			if (!stage_idx_queued[k] && stage_start_sub[k]) begin
 				next_stage_idx_queued[k] = 1'b1;
+				stage_done_sub_next[k] = 1'b0;
 			end
 			if (stage_idx_queued[k]) begin
 				stage_idx_out_next = k;
@@ -903,16 +893,7 @@ module square_root_pipelined (
 			x_sub_arg = stage_x_arg[stage_idx_out];
 			b_sub_arg = stage_b_arg[stage_idx_out];
 		end
-	end
 
-	// waiting for the queue to pass the results back to the stages
-	always @* begin
-		stage_done_sub_next = stage_done_sub;
-		for (int k = 0; k < 8; k++) begin
-			if (!stall_down[k+1] && stage_idx_out_next == k) begin
-				stage_done_sub_next[k] = 1'b0;
-			end
-		end
 		if (done_sub) begin
 			stage_done_sub_next[stage_idx_in] = 1'b1;
 			stage_sub_result_next[stage_idx_in] = x_sub_res;
