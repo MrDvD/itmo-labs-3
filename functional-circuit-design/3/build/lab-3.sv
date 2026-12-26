@@ -240,7 +240,7 @@ module sqrt_module_testbench;
 	bit clk, start, done, reset;
 	reg [15:0] x, y;
 	
-	bit start_sub, done_sub, stall_out, enqueue_sub, done_idx;
+	bit start_sub, done_sub, stall_out, enqueue_sub, queue_empty;
 	reg [15:0] a_sub_sqrt, b_sub_sqrt, c_sub_sqrt;
 	reg [15:0] a_sub_queue, b_sub_queue;
 	reg [15:0] idx, idx_done;
@@ -288,7 +288,7 @@ module sqrt_module_testbench;
 		.done(done),
 		.x(x), .y(y),
 		
-		.start_sub(enqueue_sub), .done_sub(done_idx),
+		.start_sub(enqueue_sub), .done_sub(done_sub),
 		.x_sub_arg(a_sub_sqrt), .b_sub_arg(b_sub_sqrt),
 		.x_sub_res(c_sub_sqrt),
 		
@@ -319,7 +319,6 @@ module sqrt_module_testbench;
 		.reset(reset),
 		.insert(enqueue_sub),
 		.request(1'b1),
-		.ready(start_sub),
 		.data_in(b_sub_sqrt),
 		.data_out(b_sub_queue)
 	);
@@ -332,14 +331,13 @@ module sqrt_module_testbench;
 		.reset(reset),
 		.insert(enqueue_sub),
 		.request(done_sub),
-		.ready(done_idx),
 		.data_in(stage_idx_in),
 		.data_out(stage_idx_out)
 	);
 	
 	summator_pipelined sum_instance(
 		.clk(clk),
-		.start(start_sub),
+		.start(enqueue_sub),
 		.done(done_sub),
 		.a(a_sub_queue), .b(b_sub_queue),
 		.c(c_sub_sqrt)
@@ -774,21 +772,19 @@ module shift_registers_queue
 	input wire request,
 	input wire [REG_WIDTH-1:0] data_in,
 	output reg [REG_WIDTH-1:0] data_out,
-	output bit ready
+	output bit empty
 );
 	reg [REG_WIDTH-1:0] queue [0:Q_LENGTH-1], queue_next [0:Q_LENGTH-1];
-	reg [REG_WIDTH-1:0] next_data_out;
 	int size, size_next;
-	bit full, empty, ready_next;
+	bit full;
 
 	assign full = (size == Q_LENGTH);
 	assign empty = (size == 0);
 
 	always @* begin
-		next_data_out = {REG_WIDTH{1'b0}};
+		data_out = {REG_WIDTH{1'b0}};
 		size_next = size;
 		queue_next = queue;
-		ready_next = 1'b0;
 
 		case ({request, insert})
 			2'b00: begin
@@ -808,9 +804,8 @@ module shift_registers_queue
 					for (int k = 0; k < Q_LENGTH - 1; k++) begin
 						queue_next[k] = queue[k + 1];
 					end
-					next_data_out = queue[size - 1];
+					data_out = queue[size - 1];
 					size_next = size - 1;
-					ready_next = 1'b1;
 				end
 			end
 			2'b11: begin
@@ -819,11 +814,9 @@ module shift_registers_queue
 						queue_next[k] = queue[k - 1];
 					end
 					queue_next[0] = data_in;
-					next_data_out = queue[size - 1];
-					ready_next = 1'b1;
+					data_out = queue[size - 1];
 				end else begin
-					next_data_out = data_in;
-					ready_next = 1'b1;
+					data_out = data_in;
 				end
 			end
 		endcase
@@ -832,14 +825,10 @@ module shift_registers_queue
 	always @(posedge clk, posedge reset) begin
 		if (reset) begin
 			size <= 0;
-			ready <= 0;
-			data_out <= 0;
 			foreach (queue[i]) queue[i] <= '0;
 		end else begin
 			size <= size_next;
-			data_out <= next_data_out;
 			queue <= queue_next;
-			ready <= ready_next;
 		end
 	end
 endmodule
@@ -871,6 +860,7 @@ module square_root_pipelined (
 	reg stage_start_sub [0:7];
 	bit stage_idx_queued [0:7], next_stage_idx_queued [0:7];
 	bit stage_done_sub [0:7], stage_done_sub_next [0:7];
+	reg [15:0] stage_sub_result [0:7], stage_sub_result_next [0:7];
 	reg [15:0] stage_x_arg [0:7];
 	reg [15:0] stage_b_arg [0:7];
 	int stage_idx_out_next;
@@ -925,12 +915,14 @@ module square_root_pipelined (
 		end
 		if (done_sub) begin
 			stage_done_sub_next[stage_idx_in] = 1'b1;
+			stage_sub_result_next[stage_idx_in] = x_sub_res;
 		end
 	end
 
 	always @(posedge clk) begin
 		stage_idx_queued <= next_stage_idx_queued;
 		stage_done_sub <= stage_done_sub_next;
+		stage_sub_result <= stage_sub_result_next;
 	end
 
 	genvar i;
@@ -954,7 +946,7 @@ module square_root_pipelined (
 				.done_sub(stage_done_sub[i]),
 				.x_sub_arg(stage_x_arg[i]),
 				.b_sub_arg(stage_b_arg[i]),
-				.x_sub_res(x_sub_res)
+				.x_sub_res(stage_sub_result[i])
 			);
 		end
 	endgenerate
