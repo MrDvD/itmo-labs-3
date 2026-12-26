@@ -6,7 +6,7 @@
 
 Выполните собственную программную реализацию случайного леса для задачи многоклассовой классификации на датасете из предыдущих лабораторных работ (ЛР1--ЛР3):
 \begin{itemize}
-    \item \textit{Допускается} использование \texttt{sklearn.tree.DecisionTreeClassifier} и \texttt{sklearn.tree.DecisionTreeRegressor}
+    \item \textit{Допускается} использование \path{sklearn.tree.DecisionTreeClassifier} и \path{sklearn.tree.DecisionTreeRegressor}
     \item \textit{Запрещается} использование готовых классов леса, \texttt{BaggingClassifier} и \texttt{BaggingRegressor}.
     \item Реализуйте класс \texttt{MyRandomForest} --- наследник \texttt{BaseEstimator} --- с гиперпараметрами по умолчанию (\texttt{n\_estimators=100}, \texttt{max\_features}, \texttt{min\_samples\_split}, \texttt{min\_samples\_leaf}, \texttt{max\_depth} и др.) и обязательными методами \texttt{fit}, \texttt{predict}, \texttt{predict\_proba}.
     \item Выберите функцию потерь и метрику качества, обоснуйте выбор.
@@ -19,13 +19,54 @@
 На датасете из ЛР1--ЛР3 (целевая переменная и признаки для задачи классификации) выполните следующие этапы:
 \begin{itemize}
     \item Сформируйте выборки \texttt{X\_train}, \texttt{X\_valid}, \texttt{X\_test}, \texttt{y\_train}, \texttt{y\_valid}, \texttt{y\_test}.
-    \item Оцените базовый \texttt{CatBoostClassifier} <<из коробки>> (по \texttt{ROC-AUC}).
-    \item Разбейте \texttt{X\_valid}, \texttt{y\_valid} пополам на \texttt{valid1} (для ранней остановки, \texttt{early\_stopping\_rounds=30}, \texttt{eval\_metric='AUC'}) и \texttt{valid2} (для оценки качества), проверьте изменение метрики на \texttt{valid2} и \texttt{train}.
-    \item Исследуйте влияние \texttt{learning\_rate=0.05} и \texttt{max\_depth=8} (удалось ли улучшить метрику в 3-м знаке), затем выполните подбор гиперпараметров с помощью \textbf{Optuna} или \textbf{Hyperopt}.
-    \item Проанализируйте выбор порога классификации: постройте \texttt{PR}-кривую и зависимость \texttt{F1} от порога, вычислите \texttt{PR-AUC}, \texttt{precision}, \texttt{recall}, \texttt{F1} при пороге по умолчанию и сравните с <<однофичевым>> классификатором.
+    \item Оцените базовый \texttt{CatBoostClassifier} <<из коробки>> по \texttt{ROC-AUC}.
+    \item Разбейте \texttt{X\_valid}, \texttt{y\_valid} пополам на
+          \texttt{valid1} (используется для ранней остановки:
+          \texttt{early\_stopping\_rounds=30}, \texttt{eval\_metric='AUC'},
+          \texttt{use\_best\_model=True}) и \texttt{valid2} (для итоговой оценки
+          качества). Обучите модель с early stopping, приведите \texttt{ROC-AUC}
+          на \texttt{valid2} и на \texttt{train} (проверка переобучения).
+          Стало ли лучше по сравнению с базовой моделью?
+    \item Исследуйте влияние гиперпараметров \texttt{learning\_rate=0.05} и
+          \texttt{max\_depth=8} (при early stopping на \texttt{valid1}).
+          Удалось ли улучшить \texttt{ROC-AUC} на \texttt{valid2} в третьем знаке
+          после запятой?
+    \item Выполните подбор гиперпараметров с помощью \textbf{Optuna} или
+          \textbf{Hyperopt}. Приведите лучшие значения гиперпараметров
+          и достигнутое значение \texttt{ROC-AUC} на \texttt{valid2}.
+    \item Проанализируйте выбор порога классификации для лучшей модели из
+            предыдущего пункта:
+            \begin{itemize}
+                \item постройте \texttt{PR}-кривую и вычислите \texttt{PR-AUC};
+                \item вычислите \texttt{precision}, \texttt{recall} и \texttt{F1} при пороге по умолчанию;
+                \item постройте зависимость \texttt{F1} от порога;
+                \item ответьте на вопрос: если снизить порог, можно ли значительно
+                        увеличить \texttt{F1}? При каком пороге достигается
+                        \texttt{max(F1)}?
+            \end{itemize}
+            Затем постройте аналогичные \texttt{PR}-кривую, \texttt{PR-AUC} и
+            зависимость \texttt{F1} от порога для <<однофичевого>> классификатора: выберите один признак из
+            \texttt{X\_valid2} и используйте его значения как оценки вероятности. Сравните две модели по \texttt{PR-AUC} и по
+            \texttt{max(F1)} и сделайте вывод, действительно ли бустинг обгоняет
+            <<однофичевый>> классификатор.
     \item Проверьте сохранение и загрузку модели (\texttt{.cb}), сохранность важности признаков, имён признаков и числа деревьев; выполните экспорт в \textbf{ONNX} и \textbf{PMML}, а также просмотр структуры дерева (\texttt{plot\_tree}).
     \item Постройте интерпретацию предсказаний с помощью \textbf{SHAP} (\texttt{TreeExplainer}, \texttt{waterfall}-графики для объектов валидации).
-    \item Сравните \texttt{CatBoostClassifier} с другими реализациями бустинга над деревьями: \texttt{GradientBoostingClassifier}, \texttt{HistGradientBoostingClassifier}, \texttt{LGBMClassifier} (с визуализацией дерева и обсуждением \texttt{num\_leaves}) и \texttt{XGBClassifier}.
+    \item Сравните \texttt{CatBoostClassifier} с другими реализациями градиентного
+            бустинга над деревьями на той же паре выборок:
+            \begin{itemize}
+                \item \texttt{GradientBoostingClassifier} (scikit-learn) — «наивная»
+                        реализация;
+                \item \texttt{HistGradientBoostingClassifier} (scikit-learn) — вариант
+                        с гистограммами; объясните, почему он работает быстрее;
+                \item \texttt{LGBMClassifier} (LightGBM) — дополнительно визуализируйте
+                        первое дерево модели (например, через \path{lightgbm.plot_tree})
+                        и опишите отличия от деревьев CatBoost;
+                \item \texttt{XGBClassifier} (XGBoost) — при необходимости установите
+                        пакет \texttt{xgboost}.
+            \end{itemize}
+            Для каждой реализации зафиксируйте \texttt{ROC-AUC} на \texttt{valid2}
+            и время обучения. Сделайте вывод о том, какая реализация оказалась самой
+            быстрой и самой точной, и объясните причину различий в скорости.
 \end{itemize}
 
 \end{enumerate}
