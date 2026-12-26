@@ -240,7 +240,7 @@ module sqrt_module_testbench;
 	bit clk, start, done, reset;
 	reg [15:0] x, y;
 	
-	bit start_sub, done_sub, ready_sub, stall_out;
+	bit start_sub, done_sub, stall_out, enqueue_sub, done_idx;
 	reg [15:0] a_sub_sqrt, b_sub_sqrt, c_sub_sqrt;
 	reg [15:0] a_sub_queue, b_sub_queue;
 	reg [15:0] idx, idx_done;
@@ -288,7 +288,7 @@ module sqrt_module_testbench;
 		.done(done),
 		.x(x), .y(y),
 		
-		.start_sub(start_sub), .done_sub(done_sub),
+		.start_sub(enqueue_sub), .done_sub(done_idx),
 		.x_sub_arg(a_sub_sqrt), .b_sub_arg(b_sub_sqrt),
 		.x_sub_res(c_sub_sqrt),
 		
@@ -305,8 +305,8 @@ module sqrt_module_testbench;
 	) a_queue (
 		.clk(clk),
 		.reset(reset),
-		.insert(start_sub),
-		.request(ready_sub),
+		.insert(enqueue_sub),
+		.request(1'b1),
 		.data_in(a_sub_sqrt),
 		.data_out(a_sub_queue)
 	);
@@ -317,8 +317,9 @@ module sqrt_module_testbench;
 	) b_queue (
 		.clk(clk),
 		.reset(reset),
-		.insert(start_sub),
-		.request(ready_sub),
+		.insert(enqueue_sub),
+		.request(1'b1),
+		.ready(start_sub),
 		.data_in(b_sub_sqrt),
 		.data_out(b_sub_queue)
 	);
@@ -329,8 +330,9 @@ module sqrt_module_testbench;
 	) num_queue (
 		.clk(clk),
 		.reset(reset),
-		.insert(start_sub),
-		.request(ready_sub),
+		.insert(enqueue_sub),
+		.request(done_sub),
+		.ready(done_idx),
 		.data_in(stage_idx_in),
 		.data_out(stage_idx_out)
 	);
@@ -339,7 +341,6 @@ module sqrt_module_testbench;
 		.clk(clk),
 		.start(start_sub),
 		.done(done_sub),
-		.ready(ready_sub),
 		.a(a_sub_queue), .b(b_sub_queue),
 		.c(c_sub_sqrt)
 	);
@@ -468,7 +469,6 @@ module summator_pipelined
 	input wire clk,
 	input wire start,
 	output bit done,
-	output bit ready,
 	input reg [15:0] a, b,
 	output reg [15:0] c
 );
@@ -487,9 +487,7 @@ module summator_pipelined
 	always @* begin
 		c_buf_next = c_buf;
 		done_next = 1'b0;
-		ready = 1'b1;
 		if (start) begin
-			ready = 1'b0;
 			c_buf_next = c_res;
 			done_next = 1'b1;
 		end
@@ -775,12 +773,13 @@ module shift_registers_queue
 	input wire insert,
 	input wire request,
 	input wire [REG_WIDTH-1:0] data_in,
-	output reg [REG_WIDTH-1:0] data_out
+	output reg [REG_WIDTH-1:0] data_out,
+	output bit ready
 );
 	reg [REG_WIDTH-1:0] queue [0:Q_LENGTH-1], queue_next [0:Q_LENGTH-1];
 	reg [REG_WIDTH-1:0] next_data_out;
 	int size, size_next;
-	bit full, empty;
+	bit full, empty, ready_next;
 
 	assign full = (size == Q_LENGTH);
 	assign empty = (size == 0);
@@ -789,6 +788,7 @@ module shift_registers_queue
 		next_data_out = {REG_WIDTH{1'b0}};
 		size_next = size;
 		queue_next = queue;
+		ready_next = 1'b0;
 
 		case ({request, insert})
 			2'b00: begin
@@ -810,6 +810,7 @@ module shift_registers_queue
 					end
 					next_data_out = queue[size - 1];
 					size_next = size - 1;
+					ready_next = 1'b1;
 				end
 			end
 			2'b11: begin
@@ -819,6 +820,10 @@ module shift_registers_queue
 					end
 					queue_next[0] = data_in;
 					next_data_out = queue[size - 1];
+					ready_next = 1'b1;
+				end else begin
+					next_data_out = data_in;
+					ready_next = 1'b1;
 				end
 			end
 		endcase
@@ -827,12 +832,14 @@ module shift_registers_queue
 	always @(posedge clk, posedge reset) begin
 		if (reset) begin
 			size <= 0;
+			ready <= 0;
 			data_out <= 0;
 			foreach (queue[i]) queue[i] <= '0;
 		end else begin
 			size <= size_next;
 			data_out <= next_data_out;
 			queue <= queue_next;
+			ready <= ready_next;
 		end
 	end
 endmodule
@@ -863,7 +870,7 @@ module square_root_pipelined (
 
 	reg stage_start_sub [0:7];
 	bit stage_idx_queued [0:7], next_stage_idx_queued [0:7];
-	bit stage_done_sub [0:7];
+	bit stage_done_sub [0:7], stage_done_sub_next [0:7];
 	reg [15:0] stage_x_arg [0:7];
 	reg [15:0] stage_b_arg [0:7];
 	int stage_idx_out_next;
@@ -905,13 +912,25 @@ module square_root_pipelined (
 			start_sub = 1'b1;
 			x_sub_arg = stage_x_arg[stage_idx_out];
 			b_sub_arg = stage_b_arg[stage_idx_out];
-		end else begin
-			
+		end
+	end
+
+	// waiting for the queue to pass the results back to the stages
+	always @* begin
+		stage_done_sub_next = stage_done_sub;
+		for (int k = 0; k < 8; k++) begin
+			if (!stall_down[k+1] && stage_idx_out_next == k) begin
+				stage_done_sub_next[k] = 1'b0;
+			end
+		end
+		if (done_sub) begin
+			stage_done_sub_next[stage_idx_in] = 1'b1;
 		end
 	end
 
 	always @(posedge clk) begin
 		stage_idx_queued <= next_stage_idx_queued;
+		stage_done_sub <= stage_done_sub_next;
 	end
 
 	genvar i;
