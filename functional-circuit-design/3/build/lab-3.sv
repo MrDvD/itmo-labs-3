@@ -7,131 +7,55 @@ module main
 	input reg[15:0] a, b,
 	output reg[16:0] c,
 	output reg[16:0] fictious_c,
-	output wire done,
-	output wire start_status,
+	output bit done,
+	output bit start_status,
 	output reg [7:0] seg_sel,
 	output reg [7:0] seg_data
 );
-	wire sum_start, sum_done;
-	reg[15:0] sum_a, sum_b, sum_c;
-	wire sum_done1, sum_done2, sum_done3;
-	wire sum_start1, sum_start2, sum_start3;
-	reg[15:0] sum_a1, sum_a2, sum_a3;
-	reg[15:0] sum_b1, sum_b2, sum_b3;
-	reg start_buf, start_buf_next;
-	reg done_buf, done_buf_next;
-	
-	reg[31:0] mul_c;
-	reg[15:0] mul_a, mul_b;
-	wire mul_start, mul_done;
-	
-	wire sqrt_start, sqrt_done;
-	wire cbrt_start, cbrt_done;
-	
-	reg[15:0] sqrt_x, sqrt_y;
-	reg[15:0] cbrt_x, cbrt_y;
-	
-	reg[16:0] result_buf, result_buf_next;
-	
-	always @(posedge clk) begin
-		result_buf <= result_buf_next;
-		start_buf <= start_buf_next;
-		done_buf <= done_buf_next;
-	end
-	
-	assign done = done_buf;
-	assign start_status = start_buf;
+	bit start_status_next, done_next, done_func;
+	reg[16:0] c_next, c_func;
 	
 	always @* begin
-		result_buf_next = result_buf;
-		start_buf_next = start_buf;
-		fictious_c = c;
-		if (done) begin
-			result_buf_next = c;
+		c_next = c;
+		start_status_next = start_status;
+		done_next = done;
+
+		if (done_func) begin
+			done_next = 1'b1;
+			c_next = c_func;
 		end
 		if (~start) begin
-			start_buf_next = 1;
+			start_status_next = 1'b1;
 		end
+
+		// ignore it (for pins assignment)
+		fictious_c = c;
+	end
+
+	always @(posedge clk, negedge reset) begin
 		if (~reset) begin
-			start_buf_next = 0;
+			c <= 17'b0;
+			start_status <= 1'b0;
+			done <= 1'b0;
+		end else begin
+			c <= c_next;
+			start_status <= start_status_next;
+			done <= done_next;
 		end
 	end
-	
-	// summator_pipelined sum_instance(
-	// 	.clk(clk),
-	// 	.start(sum_start),
-	// 	.done(sum_done),
-	// 	.a(sum_a), .b(sum_b),
-	// 	.c(sum_c)
-	// );
-	// multiplier_pipelined mul_instance(
-	// 	.clk(clk),
-	// 	.start(mul_start),
-	// 	.done(mul_done),
-	// 	.a(mul_a), .b(mul_b),
-	// 	.c(mul_c)
-	// );
-	
-	// square_root_pipelined sqrt_instance(
-	// 	.clk(clk),
-	// 	.start(sqrt_start),
-	// 	.done(sqrt_done),
-	// 	.x(sqrt_x), .y(sqrt_y),
-		
-	// 	.start_sub(sum_start1),
-	// 	.done_sub(sum_done),
-	// 	.x_sub_arg(sum_a1), .b_sub_arg(sum_b1),
-	// 	.x_sub_res(sum_c)
-	// );
-	// cubic_root_pipelined cbrt_instance(
-	// 	.clk(clk),
-	// 	.start(cbrt_start),
-	// 	.done(cbrt_done),
-	// 	.x(cbrt_x), .y(cbrt_y),
-		
-	// 	.start_sub(sum_start2),
-	// 	.done_sub(sum_done),
-	// 	.x_sub_arg(sum_a2), .b_sub_arg(sum_b2),
-	// 	.x_sub_res(sum_c),
-		
-	// 	.start_mul(mul_start),
-	// 	.done_mul(mul_done),
-	// 	.a_mul_arg(mul_a), .b_mul_arg(mul_b),
-	// 	.c_mul_res(mul_c)
-	// );
-	// function_result_pipelined fn_instance(
-	// 	.clk(clk),
-	// 	.start(start_buf),
-	// 	.done(done_buf_next),
-	// 	.a(~a), .b(~b),
-	// 	.c(c),
-		
-	// 	.start_add(sum_start3),
-	// 	.done_add(sum_done),
-	// 	.a_add_arg(sum_a3), .b_add_arg(sum_b3),
-	// 	.c_add_res(sum_c),
-		
-	// 	.start_sqrt(sqrt_start),
-	// 	.done_sqrt(sqrt_done),
-	// 	.x_sqrt_arg(sqrt_x),
-	// 	.y_sqrt_res(sqrt_y),
-		
-	// 	.start_cbrt(cbrt_start),
-	// 	.done_cbrt(cbrt_done),
-	// 	.x_cbrt_arg(cbrt_x),
-	// 	.y_cbrt_res(cbrt_y)
-	// );
-	
-	// multiplexer sum_ctrl(
-	// 	.a1(sum_a1), .b1(sum_b1), .a2(sum_a2), .b2(sum_b2), .a3(sum_a3), .b3(sum_b3),
-	// 	.start1(sum_start1), .start2(sum_start2), .start3(sum_start3),
-	// 	.a(sum_a), .b(sum_b),
-	// 	.start(sum_start)
-	// );
+
+	function_result_pipelined func_instance(
+		.clk(clk),
+		.start(start_status),
+		.reset(~reset),
+		.done(done_func),
+		.a(a), .b(b), .c(c_func),
+		.stall_out(1'b0)
+	);
 	
 	seg_indicator inds(
 		.clk(clk),
-		.result(result_buf),
+		.result(c),
 		.seg_sel(seg_sel),
 		.seg_data(seg_data)
 	);
@@ -230,7 +154,6 @@ module multiply_module_testbench;
 		.clk(clk),
 		.start(start),
 		.done(done),
-		.stall_in(0),
 		.a(a), .b(b),
 		.c(c)
 	);
@@ -1153,6 +1076,7 @@ module cbrt_minor_stage3 #(
 		next_b_buf = 32'b0;
 		x_sub_arg = x_in;
 		b_sub_arg = -b_shifted[15:0];
+		stall_out = 1'b0;
 
 		case (state)
 			IDLE: begin
@@ -1344,18 +1268,17 @@ module cubic_root_stage (
 	bit valid_bus [0:6];
 	reg [15:0] x_bus [0:6];
 	reg [15:0] y_bus [0:6];
-	reg [31:0] b_buf_bus [0:6];
 
 	assign valid_bus[0] = start;
 	assign x_bus[0] = x;
 	assign y_bus[0] = 16'b0;
-	assign b_buf_bus[0] = 32'b0;
 	assign done = valid_bus[6];
 	assign y = y_bus[6];
 	assign stall_out = stall_down[0];
 
 	always @* begin
 		stall_down[6] = stall_in;
+		stall_bus[6] = 1'b0;
 		for (int k = 5; k >= 0; k--) begin
 			stall_down[k] = stall_bus[k] | stall_down[k + 1];
 		end
@@ -1705,7 +1628,7 @@ module function_result_pipelined (
 			end
 		end
 		if (sub_idx_out_next != -1) begin
-			num_sub_qhead = sub_idx_out_next;
+			num_sub_qhead = 4'(sub_idx_out_next);
 			sub_queued_bus_next[num_sub_qhead] = 1'b0;
 			start_sub = 1'b1;
 			a_sub = stage_x_arg[num_sub_qhead];
@@ -1739,7 +1662,7 @@ module function_result_pipelined (
 			end
 		end
 		if (mul_idx_out_next != -1) begin
-			num_mul_qhead = mul_idx_out_next;
+			num_mul_qhead = 4'(mul_idx_out_next);
 			mul_queued_bus_next[num_mul_qhead] = 1'b0;
 			start_mul = 1'b1;
 			a_mul = stage_a_mul[num_mul_qhead];
