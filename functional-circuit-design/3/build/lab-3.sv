@@ -482,7 +482,7 @@ module cbrt_module_testbench;
 	);
 
 	shift_registers_queue #(
-		.REG_WIDTH(3),
+		.REG_WIDTH(4),
 		.Q_LENGTH(12)
 	) num_mul_queue (
 		.clk(clk),
@@ -493,21 +493,9 @@ module cbrt_module_testbench;
 		.data_out(mul_idx_out)
 	);
 
-	// shift_registers_queue #(
-	// 	.REG_WIDTH(1),
-	// 	.Q_LENGTH(12)
-	// ) is_second_mul_queue (
-	// 	.clk(clk),
-	// 	.reset(reset),
-	// 	.insert(enqueue_mul),
-	// 	.request(done_mul),
-	// 	.data_in(mul_idx_in),
-	// 	.data_out(mul_idx_out)
-	// );
-
 	summator_pipelined sum_instance(
 		.clk(clk),
-		.start(start_sub),
+		.start(enqueue_sub),
 		.done(done_sub),
 		.a(a_sub_queue), .b(b_sub_queue),
 		.c(c_sub)
@@ -515,7 +503,7 @@ module cbrt_module_testbench;
 	
 	multiplier_pipelined mul_instance(
 		.clk(clk),
-		.start(start_mul),
+		.start(enqueue_mul),
 		.done(done_mul),
 		.a(a_mul_queue), .b(b_mul_queue),
 		.c(c_mul)
@@ -600,7 +588,6 @@ module mult_stage
 ) (
 	input wire clk,
 	input wire valid_in,
-	input wire stall_in,
 	input reg [15:0] a_in,
 	input reg [15:0] b_in,
 	input reg [31:0] part_res_in,
@@ -620,14 +607,10 @@ module mult_stage
 	end
 
 	always @(posedge clk) begin
-		if (!stall_in) begin
-			valid_out <= valid_in;
-			a_out <= a_in;
-			b_out <= b_in;
-			part_res_out <= part_res_out_next;
-		end else begin
-			valid_out <= 1'b0;
-		end
+		valid_out <= valid_in;
+		a_out <= a_in;
+		b_out <= b_in;
+		part_res_out <= part_res_out_next;
 	end
 endmodule
 
@@ -635,7 +618,6 @@ module multiplier_pipelined (
 	input wire clk,
 	input wire start,
 	output bit done,
-	input wire stall_in,
 	input reg [15:0] a,
 	input reg [15:0] b,
 	output reg [31:0] c
@@ -660,7 +642,6 @@ module multiplier_pipelined (
 			) u_stage (
 				.clk(clk),
 				.valid_in(valid_bus[i]),
-				.stall_in(stall_in),
 				.a_in(a_bus[i]),
 				.b_in(b_bus[i]),
 				.part_res_in(part_res_bus[i]),
@@ -889,9 +870,7 @@ module shift_registers_queue
 			end
 			2'b10: begin
 				if (!empty) begin
-					for (int k = 0; k < Q_LENGTH - 1; k++) begin
-						queue_next[k] = queue[k + 1];
-					end
+					queue_next[size - 1] = {REG_WIDTH{1'b0}};
 					data_out = queue[size - 1];
 					size_next = size - 1;
 				end
@@ -1346,8 +1325,6 @@ module cbrt_major_stage #(
 	reg [15:0] x_bus [0:4];
 	reg [15:0] y_bus [0:4];
 	reg [31:0] b_buf_bus [0:4];
-	reg [15:0] a_mul_bus [0:1];
-	reg [15:0] b_mul_bus [0:1];
 
 	assign valid_bus[0] = valid_in;
 	assign x_bus[0] = x_in;
@@ -1356,6 +1333,7 @@ module cbrt_major_stage #(
 	assign valid_out = valid_bus[4];
 	assign x_out = x_bus[4];
 	assign y_out = y_bus[4];
+	assign stall_out = stall_down[0];
 
 	always @* begin
 		stall_down[4] = stall_in;
@@ -1392,8 +1370,8 @@ module cbrt_major_stage #(
 		.b_buf_out(b_buf_bus[2]),
 		.start_mul(start_mul[0]),
 		.done_mul(done_mul[0]),
-		.a_mul_arg(a_mul_bus[0]),
-		.b_mul_arg(b_mul_bus[0]),
+		.a_mul_arg(a_mul_arg[0]),
+		.b_mul_arg(b_mul_arg[0]),
 		.c_mul_res(c_mul_res[0])
 	);
 
@@ -1411,8 +1389,8 @@ module cbrt_major_stage #(
 		.b_buf_out(b_buf_bus[3]),
 		.start_mul(start_mul[1]),
 		.done_mul(done_mul[1]),
-		.a_mul_arg(a_mul_bus[1]),
-		.b_mul_arg(b_mul_bus[1]),
+		.a_mul_arg(a_mul_arg[1]),
+		.b_mul_arg(b_mul_arg[1]),
 		.c_mul_res(c_mul_res[1])
 	);
 
@@ -1474,7 +1452,6 @@ module cubic_root_pipelined (
 	bit sub_queued_bus [0:5], sub_queued_bus_next [0:5];
 	bit done_sub_bus [0:5], done_sub_bus_next [0:5];
 	reg [15:0] sub_result_bus [0:5], sub_result_bus_next [0:5];
-	bit stage_done_sub [0:5];
 	reg [15:0] stage_x_arg [0:5];
 	reg [15:0] stage_b_arg [0:5];
 	int sub_idx_out_next;
@@ -1483,7 +1460,6 @@ module cubic_root_pipelined (
 	bit mul_queued_bus [0:11], mul_queued_bus_next [0:11];
 	bit done_mul_bus [0:11], done_mul_bus_next [0:11];
 	reg [31:0] mul_result_bus [0:11], mul_result_bus_next [0:11];
-	bit stage_done_mul [0:11];
 	reg [15:0] stage_a_mul [0:11];
 	reg [15:0] stage_b_mul [0:11];
 	int mul_idx_out_next;
@@ -1598,12 +1574,12 @@ module cubic_root_pipelined (
 				.x_out(x_bus[i+1]),
 				.y_out(y_bus[i+1]),
 				.start_sub(stage_start_sub[i]),
-				.done_sub(stage_done_sub[i]),
+				.done_sub(done_sub_bus[i]),
 				.x_sub_arg(stage_x_arg[i]),
 				.b_sub_arg(stage_b_arg[i]),
 				.x_sub_res(sub_result_bus[i]),
 				.start_mul({stage_start_mul[2*i], stage_start_mul[2*i+1]}),
-				.done_mul({stage_done_mul[2*i], stage_done_mul[2*i+1]}),
+				.done_mul({done_mul_bus[2*i], done_mul_bus[2*i+1]}),
 				.a_mul_arg({stage_a_mul[2*i], stage_a_mul[2*i+1]}),
 				.b_mul_arg({stage_b_mul[2*i], stage_b_mul[2*i+1]}),
 				.c_mul_res({mul_result_bus[2*i], mul_result_bus[2*i+1]})
