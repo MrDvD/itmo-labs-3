@@ -239,11 +239,6 @@ endmodule
 module sqrt_module_testbench;
 	bit clk, start, done, reset, stall_out;
 	reg [15:0] x, y;
-	
-	bit start_sub, done_sub, enqueue_sub;
-	reg [15:0] a_sub_sqrt, b_sub_sqrt, c_sub_sqrt;
-	reg [15:0] a_sub_queue, b_sub_queue;
-	reg [2:0] stage_idx_in, stage_idx_out;
 
 	reg [15:0] idx, idx_done;
 	
@@ -283,65 +278,14 @@ module sqrt_module_testbench;
 		idx_done += 1;
 	end
 
-	square_root_pipelined sqrt_instance(
+	square_root_pipelined sqrt_instance (
 		.clk(clk),
 		.start(start),
+		.reset(reset),
 		.done(done),
-		.x(x), .y(y),
-		
-		.start_sub(enqueue_sub), .done_sub(done_sub),
-		.x_sub_arg(a_sub_sqrt), .b_sub_arg(b_sub_sqrt),
-		.x_sub_res(c_sub_sqrt),
-		
-		.stage_idx_in(stage_idx_out),
-		.stage_idx_out(stage_idx_in),
-
-		.stall_in(1'b0),
+		.x(x),
+		.y(y),
 		.stall_out(stall_out)
-	);
-
-	shift_registers_queue #(
-		.REG_WIDTH(16),
-		.Q_LENGTH(8)
-	) a_queue (
-		.clk(clk),
-		.reset(reset),
-		.insert(enqueue_sub),
-		.request(enqueue_sub),
-		.data_in(a_sub_sqrt),
-		.data_out(a_sub_queue)
-	);
-
-	shift_registers_queue #(
-		.REG_WIDTH(16),
-		.Q_LENGTH(8)
-	) b_queue (
-		.clk(clk),
-		.reset(reset),
-		.insert(enqueue_sub),
-		.request(enqueue_sub),
-		.data_in(b_sub_sqrt),
-		.data_out(b_sub_queue)
-	);
-
-	shift_registers_queue #(
-		.REG_WIDTH(3),
-		.Q_LENGTH(8)
-	) num_queue (
-		.clk(clk),
-		.reset(reset),
-		.insert(enqueue_sub),
-		.request(done_sub),
-		.data_in(stage_idx_in),
-		.data_out(stage_idx_out)
-	);
-	
-	summator_pipelined sum_instance(
-		.clk(clk),
-		.start(enqueue_sub),
-		.done(done_sub),
-		.a(a_sub_queue), .b(b_sub_queue),
-		.c(c_sub_sqrt)
 	);
 endmodule
 
@@ -800,20 +744,18 @@ module shift_registers_queue
 	end
 endmodule
 
-module square_root_pipelined (
+module square_root_stage (
 	input wire clk,
 	input wire start,
 	output bit done,
 	input reg [15:0] x,
 	output reg [15:0] y,
 
-	output bit start_sub,
-	input wire done_sub,
-	output reg [15:0] x_sub_arg,
-	output reg [15:0] b_sub_arg,
-	input reg [15:0] x_sub_res,
-	input wire [2:0] stage_idx_in,
-	output bit [2:0] stage_idx_out,
+	output logic [0:7] start_sub,
+	input logic [0:7] done_sub,
+	output logic [0:7][15:0] x_sub_arg,
+	output logic [0:7][15:0] b_sub_arg,
+	input logic [0:7][15:0] x_sub_res,
 	
 	input wire stall_in,
 	output wire stall_out
@@ -824,17 +766,11 @@ module square_root_pipelined (
 	bit stall_bus [0:8];
 	bit stall_down [0:8];
 
-	reg stage_start_sub [0:7];
-	bit stage_idx_queued [0:7], next_stage_idx_queued [0:7];
-	bit stage_done_sub [0:7], stage_done_sub_next [0:7];
-	reg [15:0] stage_sub_result [0:7], stage_sub_result_next [0:7];
-	reg [15:0] stage_x_arg [0:7];
-	reg [15:0] stage_b_arg [0:7];
-	int stage_idx_out_next;
-
 	assign valid_bus[0] = start;
 	assign x_bus[0] = x;
 	assign y_bus[0] = 16'b0;
+	assign done = valid_bus[8];
+	assign y = y_bus[8];
 	assign stall_out = stall_down[0];
 
 	always @* begin
@@ -842,48 +778,6 @@ module square_root_pipelined (
 		for (int k = 7; k >= 0; k--) begin
 			stall_down[k] = stall_bus[k] | stall_down[k + 1];
 		end
-		done = valid_bus[8];
-		y = valid_bus[8] ? y_bus[8] : 16'b0;
-	end
-
-	// enqueueing the arguments for summator
-	always @* begin
-		next_stage_idx_queued = stage_idx_queued;
-		stage_sub_result_next = stage_sub_result;
-		stage_done_sub_next = stage_done_sub;
-		stage_idx_out_next = -1;
-		stage_idx_out = 3'b0;
-		start_sub = 1'b0;
-		x_sub_arg = 16'b0;
-		b_sub_arg = 16'b0;
-
-		for (int k = 0; k < 8; k++) begin
-			if (!stage_idx_queued[k] && stage_start_sub[k]) begin
-				next_stage_idx_queued[k] = 1'b1;
-				stage_done_sub_next[k] = 1'b0;
-			end
-			if (stage_idx_queued[k]) begin
-				stage_idx_out_next = k;
-			end
-		end
-		if (stage_idx_out_next != -1) begin
-			stage_idx_out = stage_idx_out_next;
-			next_stage_idx_queued[stage_idx_out] = 1'b0;
-			start_sub = 1'b1;
-			x_sub_arg = stage_x_arg[stage_idx_out];
-			b_sub_arg = stage_b_arg[stage_idx_out];
-		end
-
-		if (done_sub) begin
-			stage_done_sub_next[stage_idx_in] = 1'b1;
-			stage_sub_result_next[stage_idx_in] = x_sub_res;
-		end
-	end
-
-	always @(posedge clk) begin
-		stage_idx_queued <= next_stage_idx_queued;
-		stage_done_sub <= stage_done_sub_next;
-		stage_sub_result <= stage_sub_result_next;
 	end
 
 	genvar i;
@@ -903,14 +797,118 @@ module square_root_pipelined (
 				.valid_out(valid_bus[i + 1]),
 				.x_out(x_bus[i + 1]),
 				.y_out(y_bus[i + 1]),
-				.start_sub(stage_start_sub[i]),
-				.done_sub(stage_done_sub[i]),
-				.x_sub_arg(stage_x_arg[i]),
-				.b_sub_arg(stage_b_arg[i]),
-				.x_sub_res(stage_sub_result[i])
+				.start_sub(start_sub[i]),
+				.done_sub(done_sub[i]),
+				.x_sub_arg(x_sub_arg[i]),
+				.b_sub_arg(b_sub_arg[i]),
+				.x_sub_res(x_sub_res[i])
 			);
 		end
 	endgenerate
+endmodule
+
+module square_root_pipelined (
+	input wire clk,
+	input wire start,
+	input wire reset,
+	output bit done,
+	input reg [15:0] x,
+	output reg [15:0] y,
+
+	input wire stall_out
+);
+	bit start_sub, done_sub;
+
+	reg [15:0] a_sub, b_sub, c_sub;
+	reg [2:0] num_sub_qhead, num_sub_qtail;
+
+	logic [0:7] stage_start_sub;
+	logic [0:7] sub_queued_bus, sub_queued_bus_next;
+	logic [0:7] done_sub_bus, done_sub_bus_next;
+	logic [0:7][15:0] sub_result_bus, sub_result_bus_next;
+	logic [0:7][15:0] stage_x_arg;
+	logic [0:7][15:0] stage_b_arg;
+	int sub_idx_out_next;
+
+	// enqueueing the arguments for summator
+	always @* begin
+		sub_queued_bus_next = sub_queued_bus;
+		sub_result_bus_next = sub_result_bus;
+		done_sub_bus_next = done_sub_bus;
+		sub_idx_out_next = -1;
+		num_sub_qhead = 3'b0;
+		start_sub = 1'b0;
+		a_sub = 16'b0;
+		b_sub = 16'b0;
+
+		for (int k = 0; k < 8; k++) begin
+			if (!sub_queued_bus[k] && stage_start_sub[k]) begin
+				sub_queued_bus_next[k] = 1'b1;
+				done_sub_bus_next[k] = 1'b0;
+			end
+			if (sub_queued_bus[k]) begin
+				sub_idx_out_next = k;
+			end
+		end
+		if (sub_idx_out_next != -1) begin
+			num_sub_qhead = sub_idx_out_next;
+			sub_queued_bus_next[num_sub_qhead] = 1'b0;
+			start_sub = 1'b1;
+			a_sub = stage_x_arg[num_sub_qhead];
+			b_sub = stage_b_arg[num_sub_qhead];
+		end
+
+		if (done_sub) begin
+			done_sub_bus_next[num_sub_qtail] = 1'b1;
+			sub_result_bus_next[num_sub_qtail] = c_sub;
+		end
+	end
+
+	always @(posedge clk, posedge reset) begin
+		if (reset) begin
+			sub_queued_bus <= 8'b0;
+			done_sub_bus <= 8'b0;
+			sub_result_bus <= '{8{16'b0}};
+		end else begin
+			sub_queued_bus <= sub_queued_bus_next;
+			done_sub_bus <= done_sub_bus_next;
+			sub_result_bus <= sub_result_bus_next;
+		end
+	end
+
+	square_root_stage sqrt_instance(
+		.clk(clk),
+		.start(start),
+		.done(done),
+		.x(x), .y(y),
+
+		.start_sub(stage_start_sub), .done_sub(done_sub_bus),
+		.x_sub_arg(stage_x_arg), .b_sub_arg(stage_b_arg),
+		.x_sub_res(sub_result_bus),
+
+		.stall_in(1'b0),
+		.stall_out(stall_out)
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(3),
+		.Q_LENGTH(8)
+	) num_queue (
+		.clk(clk),
+		.reset(reset),
+		.insert(start_sub),
+		.request(done_sub),
+		.data_in(num_sub_qhead),
+		.data_out(num_sub_qtail)
+	);
+	
+	summator_pipelined sum_instance(
+		.clk(clk),
+		.start(start_sub),
+		.done(done_sub),
+		.a(a_sub), .b(b_sub),
+		.c(c_sub)
+	);
 endmodule
 
 module cbrt_minor_stage0 (
@@ -1353,7 +1351,7 @@ module cubic_root_stage (
 
 	always @* begin
 		stall_down[6] = stall_in;
-		for (int k = 3; k >= 0; k--) begin
+		for (int k = 5; k >= 0; k--) begin
 			stall_down[k] = stall_bus[k] | stall_down[k + 1];
 		end
 	end
@@ -1605,285 +1603,285 @@ module function_roots_wait_stage (
 	end
 endmodule
 
-// module function_result_pipelined (
-// 	input wire clk,
-// 	input wire start,
-// 	input wire reset,
-// 	output bit done,
-// 	input reg [15:0] a,
-// 	input reg [15:0] b,
-// 	output reg [15:0] c,
+module function_result_pipelined (
+	input wire clk,
+	input wire start,
+	input wire reset,
+	output bit done,
+	input reg [15:0] a,
+	input reg [15:0] b,
+	output reg [15:0] c,
 
-// 	input wire stall_in,
-// 	output wire stall_out
-// );
-// 	reg valid_bus [0:6];
-// 	reg [15:0] x_bus [0:6];
-// 	reg [15:0] y_bus [0:6];
-// 	bit stall_bus [0:6];
-// 	bit stall_down [0:6];
+	input wire stall_in,
+	output wire stall_out
+);
+	reg valid_bus [0:6];
+	reg [15:0] x_bus [0:6];
+	reg [15:0] y_bus [0:6];
+	bit stall_bus [0:6];
+	bit stall_down [0:6];
 
-// 	// input wire [2:0] sub_idx_in,
-// 	// output bit [2:0] sub_idx_out,
+	// input wire [2:0] sub_idx_in,
+	// output bit [2:0] sub_idx_out,
 
-// 	// input logic [3:0] mul_idx_in,
-// 	// output bit [3:0] mul_idx_out,
+	// input logic [3:0] mul_idx_in,
+	// output bit [3:0] mul_idx_out,
 
-// 	reg stage_start_sub [0:5];
-// 	bit sub_queued_bus [0:5], sub_queued_bus_next [0:5];
-// 	bit done_sub_bus [0:5], done_sub_bus_next [0:5];
-// 	reg [15:0] sub_result_bus [0:5], sub_result_bus_next [0:5];
-// 	reg [15:0] stage_x_arg [0:5];
-// 	reg [15:0] stage_b_arg [0:5];
-// 	int sub_idx_out_next;
+	// reg stage_start_sub [0:5];
+	// bit sub_queued_bus [0:5], sub_queued_bus_next [0:5];
+	// bit done_sub_bus [0:5], done_sub_bus_next [0:5];
+	// reg [15:0] sub_result_bus [0:5], sub_result_bus_next [0:5];
+	// reg [15:0] stage_x_arg [0:5];
+	// reg [15:0] stage_b_arg [0:5];
+	// int sub_idx_out_next;
 
-// 	wire stage_start_mul [0:11];
-// 	bit mul_queued_bus [0:11], mul_queued_bus_next [0:11];
-// 	bit done_mul_bus [0:11], done_mul_bus_next [0:11];
-// 	reg [31:0] mul_result_bus [0:11], mul_result_bus_next [0:11];
-// 	reg [15:0] stage_a_mul [0:11];
-// 	reg [15:0] stage_b_mul [0:11];
-// 	int mul_idx_out_next;
+	// wire stage_start_mul [0:11];
+	// bit mul_queued_bus [0:11], mul_queued_bus_next [0:11];
+	// bit done_mul_bus [0:11], done_mul_bus_next [0:11];
+	// reg [31:0] mul_result_bus [0:11], mul_result_bus_next [0:11];
+	// reg [15:0] stage_a_mul [0:11];
+	// reg [15:0] stage_b_mul [0:11];
+	// int mul_idx_out_next;
 
-// 	assign valid_bus[0] = start;
-// 	assign x_bus[0] = x;
-// 	assign y_bus[0] = 16'b0;
-// 	assign stall_out = stall_down[0];
+	// assign valid_bus[0] = start;
+	// assign x_bus[0] = x;
+	// assign y_bus[0] = 16'b0;
+	// assign stall_out = stall_down[0];
 
-// 	always @* begin
-// 		stall_down[6] = stall_in;
-// 		for (int k = 5; k >= 0; k--) begin
-// 			stall_down[k] = stall_bus[k] | stall_down[k + 1];
-// 		end
-// 		done = valid_bus[6];
-// 		y = valid_bus[6] ? y_bus[6] : 16'b0;
-// 	end
+	// always @* begin
+	// 	stall_down[6] = stall_in;
+	// 	for (int k = 5; k >= 0; k--) begin
+	// 		stall_down[k] = stall_bus[k] | stall_down[k + 1];
+	// 	end
+	// 	done = valid_bus[6];
+	// 	y = valid_bus[6] ? y_bus[6] : 16'b0;
+	// end
 
-// 	// enqueueing the arguments for summator
-// 	always @* begin
-// 		sub_queued_bus_next = sub_queued_bus;
-// 		sub_result_bus_next = sub_result_bus;
-// 		done_sub_bus_next = done_sub_bus;
-// 		sub_idx_out_next = -1;
-// 		sub_idx_out = 3'b0;
-// 		start_sub = 1'b0;
-// 		x_sub_arg = 16'b0;
-// 		b_sub_arg = 16'b0;
+	// // enqueueing the arguments for summator
+	// always @* begin
+	// 	sub_queued_bus_next = sub_queued_bus;
+	// 	sub_result_bus_next = sub_result_bus;
+	// 	done_sub_bus_next = done_sub_bus;
+	// 	sub_idx_out_next = -1;
+	// 	sub_idx_out = 3'b0;
+	// 	start_sub = 1'b0;
+	// 	x_sub_arg = 16'b0;
+	// 	b_sub_arg = 16'b0;
 
-// 		for (int k = 0; k < 6; k++) begin
-// 			if (!sub_queued_bus[k] && stage_start_sub[k]) begin
-// 				sub_queued_bus_next[k] = 1'b1;
-// 				done_sub_bus_next[k] = 1'b0;
-// 			end
-// 			if (sub_queued_bus[k]) begin
-// 				sub_idx_out_next = k;
-// 			end
-// 		end
-// 		if (sub_idx_out_next != -1) begin
-// 			sub_idx_out = sub_idx_out_next;
-// 			sub_queued_bus_next[sub_idx_out] = 1'b0;
-// 			start_sub = 1'b1;
-// 			x_sub_arg = stage_x_arg[sub_idx_out];
-// 			b_sub_arg = stage_b_arg[sub_idx_out];
-// 		end
+	// 	for (int k = 0; k < 6; k++) begin
+	// 		if (!sub_queued_bus[k] && stage_start_sub[k]) begin
+	// 			sub_queued_bus_next[k] = 1'b1;
+	// 			done_sub_bus_next[k] = 1'b0;
+	// 		end
+	// 		if (sub_queued_bus[k]) begin
+	// 			sub_idx_out_next = k;
+	// 		end
+	// 	end
+	// 	if (sub_idx_out_next != -1) begin
+	// 		sub_idx_out = sub_idx_out_next;
+	// 		sub_queued_bus_next[sub_idx_out] = 1'b0;
+	// 		start_sub = 1'b1;
+	// 		x_sub_arg = stage_x_arg[sub_idx_out];
+	// 		b_sub_arg = stage_b_arg[sub_idx_out];
+	// 	end
 
-// 		if (done_sub) begin
-// 			done_sub_bus_next[sub_idx_in] = 1'b1;
-// 			sub_result_bus_next[sub_idx_in] = x_sub_res;
-// 		end
-// 	end
+	// 	if (done_sub) begin
+	// 		done_sub_bus_next[sub_idx_in] = 1'b1;
+	// 		sub_result_bus_next[sub_idx_in] = x_sub_res;
+	// 	end
+	// end
 
-// 	// enqueueing the arguments for multiplier
-// 	always @* begin
-// 		mul_queued_bus_next = mul_queued_bus;
-// 		mul_result_bus_next = mul_result_bus;
-// 		done_mul_bus_next = done_mul_bus;
-// 		mul_idx_out_next = -1;
-// 		mul_idx_out = 3'b0;
-// 		start_mul = 1'b0;
-// 		a_mul_arg = 16'b0;
-// 		b_mul_arg = 16'b0;
+	// // enqueueing the arguments for multiplier
+	// always @* begin
+	// 	mul_queued_bus_next = mul_queued_bus;
+	// 	mul_result_bus_next = mul_result_bus;
+	// 	done_mul_bus_next = done_mul_bus;
+	// 	mul_idx_out_next = -1;
+	// 	mul_idx_out = 3'b0;
+	// 	start_mul = 1'b0;
+	// 	a_mul_arg = 16'b0;
+	// 	b_mul_arg = 16'b0;
 
-// 		for (int k = 0; k < 12; k++) begin
-// 			if (!mul_queued_bus[k] && stage_start_mul[k]) begin
-// 				mul_queued_bus_next[k] = 1'b1;
-// 				done_mul_bus_next[k] = 1'b0;
-// 			end
-// 			if (mul_queued_bus[k]) begin
-// 				mul_idx_out_next = k;
-// 			end
-// 		end
-// 		if (mul_idx_out_next != -1) begin
-// 			mul_idx_out = mul_idx_out_next;
-// 			mul_queued_bus_next[mul_idx_out] = 1'b0;
-// 			start_mul = 1'b1;
-// 			a_mul_arg = stage_a_mul[mul_idx_out];
-// 			b_mul_arg = stage_b_mul[mul_idx_out];
-// 		end
+	// 	for (int k = 0; k < 12; k++) begin
+	// 		if (!mul_queued_bus[k] && stage_start_mul[k]) begin
+	// 			mul_queued_bus_next[k] = 1'b1;
+	// 			done_mul_bus_next[k] = 1'b0;
+	// 		end
+	// 		if (mul_queued_bus[k]) begin
+	// 			mul_idx_out_next = k;
+	// 		end
+	// 	end
+	// 	if (mul_idx_out_next != -1) begin
+	// 		mul_idx_out = mul_idx_out_next;
+	// 		mul_queued_bus_next[mul_idx_out] = 1'b0;
+	// 		start_mul = 1'b1;
+	// 		a_mul_arg = stage_a_mul[mul_idx_out];
+	// 		b_mul_arg = stage_b_mul[mul_idx_out];
+	// 	end
 
-// 		if (done_mul) begin
-// 			done_mul_bus_next[mul_idx_in] = 1'b1;
-// 			mul_result_bus_next[mul_idx_in] = c_mul_res;
-// 		end
-// 	end
+	// 	if (done_mul) begin
+	// 		done_mul_bus_next[mul_idx_in] = 1'b1;
+	// 		mul_result_bus_next[mul_idx_in] = c_mul_res;
+	// 	end
+	// end
 
-// 	always @(posedge clk) begin
-// 		sub_queued_bus <= sub_queued_bus_next;
-// 		done_sub_bus <= done_sub_bus_next;
-// 		sub_result_bus <= sub_result_bus_next;
+	// always @(posedge clk) begin
+	// 	sub_queued_bus <= sub_queued_bus_next;
+	// 	done_sub_bus <= done_sub_bus_next;
+	// 	sub_result_bus <= sub_result_bus_next;
 
-// 		mul_queued_bus <= mul_queued_bus_next;
-// 		done_mul_bus <= done_mul_bus_next;
-// 		mul_result_bus <= mul_result_bus_next;
-// 	end
+	// 	mul_queued_bus <= mul_queued_bus_next;
+	// 	done_mul_bus <= done_mul_bus_next;
+	// 	mul_result_bus <= mul_result_bus_next;
+	// end
 
-// 	square_root_pipelined u_sqrt (
-// 		.clk(clk),
-// 		.start(),
-// 		.done(),
-// 		.x(),
-// 		.y(),
+	// square_root_pipelined u_sqrt (
+	// 	.clk(clk),
+	// 	.start(),
+	// 	.done(),
+	// 	.x(),
+	// 	.y(),
 
-// 		.start_sub(),
-// 		.done_sub(),
-// 		.x_sub_arg(),
-// 		.b_sub_arg(),
-// 		.x_sub_res(),
-// 		.stage_idx_in(),
-// 		.stage_idx_out(),
+	// 	.start_sub(),
+	// 	.done_sub(),
+	// 	.x_sub_arg(),
+	// 	.b_sub_arg(),
+	// 	.x_sub_res(),
+	// 	.stage_idx_in(),
+	// 	.stage_idx_out(),
 
-// 		.stall_in(),
-// 		.stall_out()
-// 	);
+	// 	.stall_in(),
+	// 	.stall_out()
+	// );
 
-// 	cubic_root_pipelined u_cbrt (
-// 		.clk(clk),
-// 		.start(),
-// 		.done(),
-// 		.x(),
-// 		.y(),
+	// cubic_root_pipelined u_cbrt (
+	// 	.clk(clk),
+	// 	.start(),
+	// 	.done(),
+	// 	.x(),
+	// 	.y(),
 
-// 		.start_sub(),
-// 		.done_sub(),
-// 		.x_sub_arg(),
-// 		.b_sub_arg(),
-// 		.x_sub_res(),
-// 		.sub_idx_in(),
-// 		.sub_idx_out(),
+	// 	.start_sub(),
+	// 	.done_sub(),
+	// 	.x_sub_arg(),
+	// 	.b_sub_arg(),
+	// 	.x_sub_res(),
+	// 	.sub_idx_in(),
+	// 	.sub_idx_out(),
 
-// 		.start_mul(),
-// 		.done_mul(),
-// 		.a_mul_arg(),
-// 		.b_mul_arg(),
-// 		.c_mul_res(),
-// 		.mul_idx_in(),
-// 		.mul_idx_out(),
+	// 	.start_mul(),
+	// 	.done_mul(),
+	// 	.a_mul_arg(),
+	// 	.b_mul_arg(),
+	// 	.c_mul_res(),
+	// 	.mul_idx_in(),
+	// 	.mul_idx_out(),
 
-// 		.stall_in(),
-// 		.stall_out()
-// 	);
+	// 	.stall_in(),
+	// 	.stall_out()
+	// );
 
-// 	function_roots_wait_stage u_wait (
-// 		.clk(clk),
-// 		.valid_sqrt_in(done_sqrt),
-// 		.res_sqrt_in(y_sqrt_res),
-// 		.valid_cbrt_in(done_cbrt),
-// 		.res_cbrt_in(y_cbrt_res),
-// 		.valid_out(valid_out),
-// 		.res_sqrt_out(res_sqrt_out),
-// 		.res_cbrt_out(res_cbrt_out)
-// 	);
+	// function_roots_wait_stage u_wait (
+	// 	.clk(clk),
+	// 	.valid_sqrt_in(done_sqrt),
+	// 	.res_sqrt_in(y_sqrt_res),
+	// 	.valid_cbrt_in(done_cbrt),
+	// 	.res_cbrt_in(y_cbrt_res),
+	// 	.valid_out(valid_out),
+	// 	.res_sqrt_out(res_sqrt_out),
+	// 	.res_cbrt_out(res_cbrt_out)
+	// );
 
-// 	shift_registers_queue #(
-// 		.REG_WIDTH(16),
-// 		.Q_LENGTH(14)
-// 	) a_sum_queue_itself (
-// 		.clk(clk),
-// 		.reset(reset),
-// 		.insert(),
-// 		.request(),
-// 		.data_in(),
-// 		.data_out()
-// 	);
+	// shift_registers_queue #(
+	// 	.REG_WIDTH(16),
+	// 	.Q_LENGTH(14)
+	// ) a_sum_queue_itself (
+	// 	.clk(clk),
+	// 	.reset(reset),
+	// 	.insert(),
+	// 	.request(),
+	// 	.data_in(),
+	// 	.data_out()
+	// );
 
-// 	shift_registers_queue #(
-// 		.REG_WIDTH(16),
-// 		.Q_LENGTH(14)
-// 	) b_sum_queue_itself (
-// 		.clk(clk),
-// 		.reset(reset),
-// 		.insert(),
-// 		.request(),
-// 		.data_in(),
-// 		.data_out()
-// 	);
+	// shift_registers_queue #(
+	// 	.REG_WIDTH(16),
+	// 	.Q_LENGTH(14)
+	// ) b_sum_queue_itself (
+	// 	.clk(clk),
+	// 	.reset(reset),
+	// 	.insert(),
+	// 	.request(),
+	// 	.data_in(),
+	// 	.data_out()
+	// );
 
-// 	shift_registers_queue #(
-// 		.REG_WIDTH(4),
-// 		.Q_LENGTH(14)
-// 	) num_sum_queue (
-// 		.clk(clk),
-// 		.reset(reset),
-// 		.insert(),
-// 		.request(),
-// 		.data_in(),
-// 		.data_out()
-// 	);
+	// shift_registers_queue #(
+	// 	.REG_WIDTH(4),
+	// 	.Q_LENGTH(14)
+	// ) num_sum_queue (
+	// 	.clk(clk),
+	// 	.reset(reset),
+	// 	.insert(),
+	// 	.request(),
+	// 	.data_in(),
+	// 	.data_out()
+	// );
 
-// 	shift_registers_queue #(
-// 		.REG_WIDTH(16),
-// 		.Q_LENGTH(12)
-// 	) a_mul_queue_itself (
-// 		.clk(clk),
-// 		.reset(reset),
-// 		.insert(),
-// 		.request(),
-// 		.data_in(),
-// 		.data_out()
-// 	);
+	// shift_registers_queue #(
+	// 	.REG_WIDTH(16),
+	// 	.Q_LENGTH(12)
+	// ) a_mul_queue_itself (
+	// 	.clk(clk),
+	// 	.reset(reset),
+	// 	.insert(),
+	// 	.request(),
+	// 	.data_in(),
+	// 	.data_out()
+	// );
 
-// 	shift_registers_queue #(
-// 		.REG_WIDTH(16),
-// 		.Q_LENGTH(12)
-// 	) b_mul_queue_itself (
-// 		.clk(clk),
-// 		.reset(reset),
-// 		.insert(),
-// 		.request(),
-// 		.data_in(),
-// 		.data_out()
-// 	);
+	// shift_registers_queue #(
+	// 	.REG_WIDTH(16),
+	// 	.Q_LENGTH(12)
+	// ) b_mul_queue_itself (
+	// 	.clk(clk),
+	// 	.reset(reset),
+	// 	.insert(),
+	// 	.request(),
+	// 	.data_in(),
+	// 	.data_out()
+	// );
 
-// 	shift_registers_queue #(
-// 		.REG_WIDTH(4),
-// 		.Q_LENGTH(12)
-// 	) num_mul_queue (
-// 		.clk(clk),
-// 		.reset(reset),
-// 		.insert(),
-// 		.request(),
-// 		.data_in(),
-// 		.data_out()
-// 	);
+	// shift_registers_queue #(
+	// 	.REG_WIDTH(4),
+	// 	.Q_LENGTH(12)
+	// ) num_mul_queue (
+	// 	.clk(clk),
+	// 	.reset(reset),
+	// 	.insert(),
+	// 	.request(),
+	// 	.data_in(),
+	// 	.data_out()
+	// );
 
-// 	multiplier_pipelined mul_instance (
-// 		.clk(clk),
-// 		.start(start_mul),
-// 		.done(done_mul),
-// 		.a(a_mul_arg),
-// 		.b(b_mul_arg),
-// 		.c(c_mul_res)
-// 	);
+	// multiplier_pipelined mul_instance (
+	// 	.clk(clk),
+	// 	.start(start_mul),
+	// 	.done(done_mul),
+	// 	.a(a_mul_arg),
+	// 	.b(b_mul_arg),
+	// 	.c(c_mul_res)
+	// );
 
-// 	summator_pipelined add_instance (
-// 		.clk(clk),
-// 		.start(valid_out),
-// 		.done(done),
-// 		.a(res_sqrt_out),
-// 		.b(res_cbrt_out),
-// 		.c(c)
-// 	);
-// endmodule
+	// summator_pipelined add_instance (
+	// 	.clk(clk),
+	// 	.start(valid_out),
+	// 	.done(done),
+	// 	.a(res_sqrt_out),
+	// 	.b(res_cbrt_out),
+	// 	.c(c)
+	// );
+endmodule
 
 module seg_indicator
 (
