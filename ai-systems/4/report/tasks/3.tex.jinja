@@ -1,0 +1,16 @@
+\subsection{Обучение простых моделей}
+
+Для обучения модели \textit{линейной регрессии} был использован алгоритм \path{sklearn.linear_model.Ridge}.\cite{sklearn_ridge} Код, реализующий обучение модели, приведён в листинге \ref{lst:train-ridge} приложения \ref{app:train-simple-models}.
+
+Для обучения модели \textit{опорных векторов} был использован алгоритм \path{sklearn.svm.SVR}.\cite{sklearn_svr} Код, реализующий обучение модели, приведён в листинге \ref{lst:train-svr}.
+
+После обучения модели на выборках с масштабированием признаков, сформированных в разделе \ref{sec:preprocessing}, было получено следующие значения метрик на тестовой выборке, которые представлены на рисунке \ref{fig:simple-models}.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/simple_models_metrics.pdf}
+    \caption{Значения метрик RMSE и времени обучения простых моделей на тестовой выборке.}
+    \label{fig:simple-models}
+\end{figure}
+
+На рисунке \ref{fig:simple-models} виден большой перекос по времени обучения модели SVR. Это связано с тем, что модель SVR имеет сложность обучения $\Omega(n^2)$, где $n$ --- количество объектов в обучающей выборке.\cite{sklearn_svr}

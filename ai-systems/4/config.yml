@@ -1,3 +1,13 @@
 report:
     dir: report
     name: main
+target_column: price
+random_state: 88275
+generate_context: false
+context_versions:
+    default: 2
+    decision_tree_with_scaling: 3
+    ridge_regression: 3
+    svr: 3
+
+cores: 12

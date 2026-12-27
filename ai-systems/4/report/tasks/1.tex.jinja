@@ -1,0 +1,75 @@
+\subsection{Первичная обработка данных}
+
+\subsubsection{Синтез скрипта на Python}
+
+Для выполнения пунктов, указанных в задании лабораторной работы, был написан скрипт на языке Python, который представлен в листинге \ref{lst:data-preprocessing}.
+
+\begin{code}
+\caption{Скрипт первичной обработки данных.}
+\label{lst:data-preprocessing}
+\begin{minted}{python}
+selected_df = df[df['region'] == region].copy()
+if (selected_df.isna().sum() > 0).any():
+    raise ValueError("DataFrame contains NaN values.")
+
+selected_df['year'] = selected_df['date'].apply(lambda x: int(x.split('-')[0]))
+selected_df = selected_df.drop(columns=['date', 'time'])
+
+target = 'price'
+l = selected_df[target].quantile(0.01)
+r = selected_df[target].quantile(0.99)
+
+selected_df = selected_df[(selected_df[target] >= l) & (selected_df[target] <= r)]
+selected_df = selected_df.reset_index(drop=True)
+\end{minted}
+\end{code}
+
+В качестве региона для построения модели была выбрана \textbf{Челябинская область}. У неё достаточно данных для построения модели, что подтверждается таблицей \ref{tab:region-data-count}, в которой приведены регионы РФ с наибольшим количеством объектов недвижимости.
+
+\begin{table}[h]
+\centering
+\caption{Количество объектов недвижимости по регионам РФ.}
+\label{tab:region-data-count}
+\begin{tblr}{
+  colspec = {Q[c,m] Q[c,m] Q[c,m]},
+  row{1} = {font=\bfseries, bg=gray!20},
+  hlines,
+  vlines,
+  \BLOCK{- for region in preprocessed_data.top_regions }
+      \BLOCK{- if region['id'] == 5282 }
+  row{\VAR{ loop.index + 1 }} = {bg=blue!10}
+      \BLOCK{- endif }
+  \BLOCK{- endfor }
+}
+ID & Название & Количество объектов \\
+\BLOCK{ for region in preprocessed_data.top_regions }
+    \VAR{ region['id'] } & \VAR{ region['name'] } & \VAR{ region['count'] } \\
+\BLOCK{ endfor }
+\end{tblr}
+\end{table}
+
+\subsubsection{Исследование закона распределения целевого признака}
+
+Для исследования закона распределения целевого признака была построена его гистограмма, которая представлена на рисунке \ref{fig:price-distribution}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\textwidth]{pics/price_distribution.pdf}
+\caption{Гистограмма распределения цен на недвижимость.}
+\label{fig:price-distribution}
+\end{figure}
+
+На графике видно, что распределение цен на недвижимость имеет длинный хвост в сторону больших значений, что \textit{вряд ли} соответствует нормальному распределению.
+
+В качестве дополнительной проверки было проведено тестирование на нормальность Д’Агостино и Пирсона, точнее --- его реализация в библиотеке \path{scipy.stats.normaltest}.\cite{normaltest} В результате тестирования было получено:
+\[
+  \chi^2 = \VAR{ preprocessed_data.normal_test.statistic | round(2) }, \quad p\text{-value} = \VAR{ preprocessed_data.normal_test.pvalue | round(2) },
+\]
+
+где:
+\begin{itemize}
+  \item $\chi^2$ --- статистика, которая измеряет отклонение распределения выборки от нормального распределения;
+  \item $p\text{-value}$ --- вероятность получить указанное значение статистики при условии, что гипотеза о нормальности распределения верна.
+\end{itemize}
+
+Таким образом, полученные результаты подтверждают, что распределение цен на недвижимость \textit{не является нормальным}.

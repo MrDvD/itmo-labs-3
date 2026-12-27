@@ -1,286 +1,334 @@
-from typing import Dict, Any, Tuple, Optional, List
+import time
+from typing import Any, Dict, List, Tuple
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
-import numpy as np
-import pandas as pd
-import seaborn as sns
 from pandas import DataFrame
+import scipy as sci
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import Ridge
-from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
-from sklearn.model_selection import (
-    train_test_split, 
-    StratifiedKFold, 
-    GroupKFold, 
-    LeaveOneGroupOut, 
-    TimeSeriesSplit
-)
+from sklearn.svm import SVR
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.metrics import root_mean_squared_error
+from sklearn.model_selection import GridSearchCV
+import numpy as np
 
 class ReportFiller:
     @staticmethod
-    def split_dataset(
-        data: DataFrame, 
-        test_size: float,
-        random_state: int,
-        mode: str,
-        k: int,
-        target_col: Optional[str] = None,
-        groups: Optional[np.ndarray] = None,
-        time_col: Optional[str] = None,
-        purge_gap: int = 0
-    ) -> List[Tuple[DataFrame, DataFrame]]:
-        match mode:
-            case "random":
-                folds = list()
-                for i in range(k):
-                    train_indices, test_indices = train_test_split(
-                        data.index, 
-                        test_size=test_size, 
-                        random_state=random_state + i,
-                        shuffle=True,
-                    )
-                    folds.append((data.loc[train_indices], data.loc[test_indices]))
-                return folds
+    def preprocess_data(
+        df: DataFrame,
+        region: int,
+        region_name: Dict[int, str],
+    ) -> Tuple[Dict[str, Any], DataFrame]:
+        selected_df = df[df['region'] == region].copy()
+        if (selected_df.isna().sum() > 0).any():
+            raise ValueError("DataFrame contains NaN values.")
 
-            case "stratified":
-                if target_col is None:
-                    raise ValueError("target_col must be provided for stratified mode.")
-                
-                skf = StratifiedKFold(n_splits=k, shuffle=True, random_state=random_state)
-                return [
-                    (data.iloc[train_indices], data.iloc[test_indices])
-                    for train_indices, test_indices in skf.split(data, data[target_col])
-                ]
+        selected_df['year'] = selected_df['date'].apply(lambda x: int(x.split('-')[0]))
+        selected_df = selected_df.drop(columns=['date', 'time'])
 
-            case "grouped":
-                if groups is None:
-                    raise ValueError("groups array must be provided for grouped mode.")
-                
-                gkf = GroupKFold(n_splits=k)
-                return [
-                    (data.iloc[train_indices], data.iloc[test_indices])
-                    for train_indices, test_indices in gkf.split(data, groups=groups)
-                ]
+        target = 'price'
+        l = selected_df[target].quantile(0.01)
+        r = selected_df[target].quantile(0.99)
 
-            case "grouped_one_out":
-                if groups is None:
-                    raise ValueError("groups array must be provided for grouped_one_out mode.")
-                
-                logo = LeaveOneGroupOut()
-                return [
-                    (data.iloc[train_indices], data.iloc[test_indices])
-                    for train_indices, test_indices in logo.split(data, groups=groups)
-                ]
+        selected_df = selected_df[(selected_df[target] >= l) & (selected_df[target] <= r)]
+        selected_df = selected_df.reset_index(drop=True)
 
-            case "time_series":
-                if time_col is not None:
-                    data = data.sort_values(by=time_col)
-                
-                tscv = TimeSeriesSplit(n_splits=k)
-                return [
-                    (data.iloc[train_indices], data.iloc[test_indices])
-                    for train_indices, test_indices in tscv.split(data)
-                ]
+        top_regions_raw = df.groupby('region').size().sort_values(ascending=False).reset_index(name='count').assign(region_name=lambda r: r['region'].map(region_name)).head(10)
 
-            case _:
-                raise ValueError(f"Invalid mode: {mode}.")
+        top_regions: List[Dict[str, str]] = list()
+        for _, row in top_regions_raw.iterrows():
+            top_regions.append({
+                'id': row['region'],
+                'name': row['region_name'],
+                'count': row['count'],
+            })
+
+        res = sci.stats.normaltest(selected_df[target])
+
+        return {
+            'top_regions': top_regions,
+            'normal_test': {
+                'statistic': res.statistic,
+                'pvalue': res.pvalue,
+            },
+            'processed_target': selected_df[target].tolist(),
+        }, selected_df
 
     @staticmethod
-    def plot_folds(
-        data: DataFrame,
-        folds: List[Tuple[DataFrame, DataFrame]],
-        mode: str,
-        plot_path: str,
-        time_col: Optional[str] = None,
-        target_col: Optional[str] = None,
-        group_col: Optional[str] = None,
-    ) -> None:
-        if time_col is not None:
-            data = data.sort_values(by=time_col)
-
-        n_samples = len(data)
-        n_folds = len(folds)
-        show_groups = mode in ("stratified", "grouped", "grouped_one_out") and (target_col is not None or group_col is not None)
-        ratio_col = group_col if mode in ["grouped","grouped_one_out"] else target_col
-
-        if show_groups:
-            fig, (ax, ax_ratio) = plt.subplots(
-                2, 1, figsize=(12, max(3, n_folds * 0.6) + 3),
-                gridspec_kw={"height_ratios": [max(3, n_folds * 0.6), 3]},
-            )
-        else:
-            fig, ax = plt.subplots(figsize=(12, max(3, n_folds * 0.6)))
-
-        for fold_num, (train_df, test_df) in enumerate(folds):
-            y_pos = n_folds - 1 - fold_num
-            train_positions = data.index.get_indexer(train_df.index)
-            test_positions = data.index.get_indexer(test_df.index)
-
-            if len(train_positions) > 0:
-                ax.barh(y_pos, 1.0, left=train_positions, color="#3498db", height=0.6)
-            if len(test_positions) > 0:
-                ax.barh(y_pos, 1.0, left=test_positions, color="#e74c3c", height=0.6)
-
-            # Annotate the group used by this fold (for grouped mode)
-            if mode in ["grouped", "grouped_one_out"] and group_col is not None and len(test_df) > 0:
-                grp = test_df[group_col].mode().iloc[0]
-                ax.text(
-                    n_samples * 1.01, y_pos, f"grp={grp}",
-                    va="center", ha="left", fontsize=8, color="#333",
-                )
-
-        ax.set_yticks(range(n_folds))
-        ax.set_yticklabels([f"Fold {i + 1}" for i in reversed(range(n_folds))])
-        ax.set_xlabel("Sample Index" if time_col is None else f"Index (sorted by {time_col})")
-        ax.set_xlim(0, n_samples)
-        ax.legend(
-            handles=[
-                mpatches.Patch(color="#3498db", label="Train"),
-                mpatches.Patch(color="#e74c3c", label="Test"),
-            ],
-            loc="upper right", bbox_to_anchor=(1.15, 1),
-        )
-
-        if show_groups:
-            classes = sorted(data[ratio_col].unique())
-            n_classes = len(classes)
-            x = np.arange(n_folds)
-            w = 0.4 / n_classes
-
-            for i, cls in enumerate(classes):
-                train_r = [(tr[ratio_col] == cls).mean() for tr, _ in folds]
-                test_r = [(te[ratio_col] == cls).mean() for _, te in folds]
-                offset = (i - (n_classes - 1) / 2) * w * 2
-                ax_ratio.bar(x + offset - w / 2, train_r, w, label=f"{cls} (train)")
-                ax_ratio.bar(x + offset + w / 2, test_r, w, label=f"{cls} (test)")
-
-            ax_ratio.set_xticks(x)
-            ax_ratio.set_xticklabels([f"Fold {i + 1}" for i in range(n_folds)])
-            ax_ratio.set_ylabel("Ratio")
-            ax_ratio.set_xlabel(f"Group ({ratio_col})")
-            ax_ratio.legend(fontsize=8)
-
-        plt.tight_layout()
-        plt.savefig(plot_path, dpi=300)
+    def plot_target_distribution(target: List[float], target_name: str, output_dir: str) -> None:
+        plt.figure(figsize=(10, 6))
+        plt.hist(target, bins=50, color='blue', alpha=0.7)
+        plt.xlabel(target_name)
+        plt.ylabel('Количество')
+        plt.grid(axis='y', alpha=0.75)
+        plt.savefig(f'{output_dir}/price_distribution.pdf')
         plt.close()
 
     @staticmethod
-    def prepare_features(
-        data: DataFrame,
-        categorical_columns: list,
-        numerical_columns: list,
-        target_column: str,
-        is_train: bool = False,
-        scaler: StandardScaler | None = None
-    ) -> Tuple[StandardScaler, DataFrame]:
-        data = pd.get_dummies(data, columns=categorical_columns, drop_first=False)
-        if scaler is None:
-            scaler = StandardScaler()
-        if is_train:
-            mask = pd.Series(True, index=data.index)
-            for col in numerical_columns:
-                Q1 = data[col].quantile(0.25)
-                Q3 = data[col].quantile(0.75)
-                IQR = Q3 - Q1
-                mask &= (data[col] >= Q1 - 1.5 * IQR) & (data[col] <= Q3 + 1.5 * IQR)
-            data = data[mask].reset_index(drop=True)
-            scaler = scaler.fit(data[numerical_columns + [target_column]])
-        data[numerical_columns + [target_column]] = scaler.transform(data[numerical_columns + [target_column]])
-        return scaler, data
-
-    @staticmethod
-    def teach_model(
-        context: Dict[str, Any],
-        fold: Tuple[DataFrame, DataFrame],
-        target_column: str,
-        alpha: float,
-        fold_type: str,
-    ) -> Dict[str, Any]:
-        train_data, test_data = fold
-        X_train = train_data.drop(columns=[target_column])
-        y_train = train_data[target_column].to_numpy()
-
-        X_test = test_data.drop(columns=[target_column])
-        y_test = test_data[target_column].to_numpy()
-
-        ridge_model = Ridge(alpha=alpha)
-        ridge_model.fit(X_train, y_train)
-
-        key = f"fold_{fold_type}_metrics"
-
-        y_pred = ridge_model.predict(X_test)
-
-        new_context = context.copy()
-        new_context[key] = new_context.get(key, list())
-        new_context[key].append({
-            "rmse": root_mean_squared_error(y_test, y_pred),
-            "r2": r2_score(y_test, y_pred),
-            "mae": mean_absolute_error(y_test, y_pred),
-        })
-
-        return new_context
-
-    @staticmethod
-    def plot_validation_comparison(
-        folds: List[Tuple[pd.DataFrame, pd.DataFrame]],
-        test: pd.DataFrame,
-        plot_path: str,
-        target_col: str,
-    ) -> None:
-        fig, ax = plt.subplots(figsize=(8, 5))
-
-        for i, (_, val_df) in enumerate(folds):
-            min_val = int(np.floor(min(val_df[target_col].min(), test[target_col].min())))
-            max_val = int(np.ceil(max(val_df[target_col].max(), test[target_col].max())))
-    
-            bins = np.arange(min_val, max_val + 1, 1)
-            sns.histplot(
-                val_df[target_col],
-                color="#db6521",
-                kde=True,
-                stat="density",
-                alpha=0.35,
-                ax=ax,
-                label="Fold validation" if i == 0 else None,
-                bins=bins,
+    def prepare_for_ml(
+        df: DataFrame,
+        target: str,
+        random_state: int,
+        do_scale: bool
+    ) -> Tuple[DataFrame, DataFrame, DataFrame, DataFrame]:
+        X, y = df.drop(columns=[target]).copy(), df[target].copy()
+        train_X, test_X, train_y, test_y = train_test_split(X, y, test_size=0.3, random_state=random_state)
+        scaled_train_X, scaled_test_X = train_X.copy(), test_X.copy()
+        if do_scale:
+            pipe = Pipeline(
+                [
+                    ('scaler', StandardScaler())
+                ]
             )
+            pipe.fit(train_X)
+            scaled_train_X = DataFrame(
+                pipe.transform(train_X),
+                columns=train_X.columns,
+                index=train_X.index
+            )
+            scaled_test_X = DataFrame(
+                pipe.transform(test_X),
+                columns=test_X.columns,
+                index=test_X.index
+            )
+        return scaled_train_X, scaled_test_X, train_y, test_y
 
-        sns.histplot(
-            test[target_col],
-            color="#2680c9",
-            kde=True,
-            stat="density",
-            alpha=0.55,
-            ax=ax,
-            label="Actual test",
-            bins=bins,
-        )
+    @staticmethod
+    def train_ridge_regression(
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame
+    ) -> Dict[str, Any]:
+        model = Ridge()
+        t0 = time.perf_counter()
+        model.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = model.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
 
-        ax.set_xlabel(target_col)
-        ax.set_ylabel("Density")
-        ax.legend()
+        return {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+            'best_params': model.get_params(),
+            'feature_importances': ReportFiller.retreive_feature_importances(model),
+        }
+
+    @staticmethod
+    def train_svr(
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame
+    ) -> Dict[str, Any]:
+        model = SVR(kernel='linear')
+        t0 = time.perf_counter()
+        model.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = model.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+
+        return {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+            'best_params': model.get_params(),
+            'feature_importances': ReportFiller.retreive_feature_importances(model),
+        }
+
+    @staticmethod
+    def train_decision_tree(
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame,
+        random_state: int,
+    ) -> Dict[str, Any]:
+        model = DecisionTreeRegressor(random_state=random_state)
+        t0 = time.perf_counter()
+        model.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = model.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+
+        return {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+            'best_params': model.get_params(),
+            'feature_importances': ReportFiller.retreive_feature_importances(model),
+        }
+
+    @staticmethod
+    def plot_basic_metrics(
+        models: List[Dict[str, float]],
+        output_path: str
+    ) -> None:
+        configs = [
+            ('RMSE', 'rmse', 'RMSE'),
+            ('Время обучения (сек)', 'train_time', 'Секунды'),
+        ]
+        labels = [m['label'] for m in models]
+        values_by_metric = [
+            [m['rmse'] for m in models],
+            [m['train_time'] for m in models],
+        ]
+
+        fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+
+        for ax, (title, _, ylabel), vals in zip(axes, configs, values_by_metric):
+            bars = ax.bar(labels, vals, color=['blue', 'green'], alpha=0.7)
+            ax.set_title(title)
+            ax.set_ylabel(ylabel)
+            ax.grid(axis='y', alpha=0.75)
+            ax.bar_label(bars, fmt='%.4g', padding=3)
 
         fig.tight_layout()
-        plt.savefig(plot_path, dpi=300)
+        fig.savefig(output_path)
+        plt.close(fig)
+
+    @staticmethod
+    def grid_search_ridge(
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame,
+        alphas: List[float],
+        n_jobs: int
+    ) -> Dict[str, Any]:
+        gs = GridSearchCV(
+            Ridge(),
+            param_grid={'alpha': alphas},
+            cv=5,
+            scoring='r2',
+            n_jobs=n_jobs
+        )
+        t0 = time.perf_counter()
+        gs.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = gs.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+        return {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+            'best_params': gs.best_params_
+        }
+
+    @staticmethod
+    def grid_search_svr(
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame,
+        Cs: List[float],
+        n_jobs: int
+    ) -> Dict[str, Any]:
+        gs = GridSearchCV(
+            SVR(kernel='linear'),
+            param_grid={'C': Cs},
+            cv=5,
+            scoring='r2',
+            n_jobs=n_jobs
+        )
+        t0 = time.perf_counter()
+        gs.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = gs.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+        return {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+            'best_params': gs.best_params_
+        }
+
+    @staticmethod
+    def grid_search_decision_tree(
+        train_X: DataFrame,
+        train_y: DataFrame,
+        test_X: DataFrame,
+        test_y: DataFrame,
+        max_depths: List[int],
+        criterions: List[str],
+        n_jobs: int
+    ) -> Dict[str, Any]:
+        gs = GridSearchCV(
+            DecisionTreeRegressor(),
+            param_grid={
+                'max_depth': max_depths,
+                'criterion': criterions,
+            },
+            cv=5,
+            scoring='r2',
+            n_jobs=n_jobs
+        )
+        t0 = time.perf_counter()
+        gs.fit(train_X, train_y)
+        t1 = time.perf_counter()
+        pred_y = gs.predict(test_X)
+        rmse = root_mean_squared_error(test_y, pred_y)
+        return {
+            'rmse': rmse,
+            'train_time': t1 - t0,
+            'best_params': gs.best_params_
+        }
+
+    @staticmethod
+    def retreive_feature_importances(model: Any) -> List[Tuple[str, float]]:
+        if hasattr(model, "feature_importances_"):
+            values = model.feature_importances_
+        elif hasattr(model, "coef_"):
+            values = model.coef_
+        else:
+            raise ValueError("Model does not have feature importances or coefficients.")
+
+        names = [str(n) for n in model.feature_names_in_]
+        arr = np.asarray(values, dtype=float).ravel()
+        return [(name, float(val)) for name, val in zip(names, arr)]
+
+    @staticmethod
+    def plot_feature_importances(
+        feature_importances: List[Tuple[str, float]],
+        output_path: str,
+    ) -> None:
+        if not feature_importances:
+            return
+
+        sorted_features = sorted(
+            feature_importances,
+            key=lambda item: abs(item[1]),
+            reverse=True,
+        )
+        features, importances = zip(*sorted_features)
+
+        plt.figure(figsize=(10, 6))
+        plt.barh(features[::-1], importances[::-1], color="blue", alpha=0.7)
+        plt.xlabel("Importance")
+        plt.ylabel("Features")
+        plt.grid(axis="x", alpha=0.75)
+        plt.tight_layout()
+        plt.savefig(output_path)
         plt.close()
 
     @staticmethod
-    def plot_metrics_comparison(
-        context: Dict[str, Any],
-        modes: List[str],
-        key: str
-    ) -> Dict[str, Any]:
-        all_metrics = dict()
-        for cross_val_type in modes:
-            subkey = f"fold_{cross_val_type}_metrics"
-            metrics = context[subkey]
-            n_folds = len(metrics)
-            all_metrics[subkey] = {
-                "rmse": sum([m["rmse"] for m in metrics]) / n_folds,
-                "r2": sum([m["r2"] for m in metrics]) / n_folds,
-                "mae": sum([m["mae"] for m in metrics]) / n_folds,
-            }
+    def plot_grid_search_difference(
+        comparisons: List[Tuple[str, Dict[str, float], Dict[str, float]]],
+        output_path: str,
+    ):
+        if not comparisons:
+            return
 
-        new_context = context.copy()
-        new_context[key] = all_metrics
-        return new_context
+        n_models = len(comparisons)
+        fig, axes = plt.subplots(1, n_models, figsize=(5 * n_models, 5), sharey=True)
+        axes_list = list(axes) if n_models > 1 else [axes]
+
+        for ax, (title, default_metrics, grid_metrics) in zip(axes_list, comparisons):
+            labels = ["Default", "Grid Search"]
+            values = [float(default_metrics["rmse"]), float(grid_metrics["rmse"])]
+            bars = ax.bar(labels, values, color=["blue", "green"], alpha=0.8)
+            ax.set_title(title)
+            ax.grid(axis="y", alpha=0.75)
+            ax.bar_label(bars, fmt="%.4g", padding=3)
+
+        axes_list[0].set_ylabel("RMSE")
+        fig.tight_layout()
+        fig.savefig(output_path)
+        plt.close(fig)
