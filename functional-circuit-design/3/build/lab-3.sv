@@ -122,12 +122,12 @@ module main
 		.y_cbrt_res(cbrt_y)
 	);
 	
-	multiplexer sum_ctrl(
-		.a1(sum_a1), .b1(sum_b1), .a2(sum_a2), .b2(sum_b2), .a3(sum_a3), .b3(sum_b3),
-		.start1(sum_start1), .start2(sum_start2), .start3(sum_start3),
-		.a(sum_a), .b(sum_b),
-		.start(sum_start)
-	);
+	// multiplexer sum_ctrl(
+	// 	.a1(sum_a1), .b1(sum_b1), .a2(sum_a2), .b2(sum_b2), .a3(sum_a3), .b3(sum_b3),
+	// 	.start1(sum_start1), .start2(sum_start2), .start3(sum_start3),
+	// 	.a(sum_a), .b(sum_b),
+	// 	.start(sum_start)
+	// );
 	
 	seg_indicator inds(
 		.clk(clk),
@@ -522,33 +522,42 @@ module function_result_testbench;
 	};
 	
 	initial begin
-		idx = -1;
-		#5
+		reset = 1;
+		#3
+		reset = 0;
 		idx = 0;
+		start = 0;
+		idx_done = 0;
 	end
 	
 	always #10 clk = ~clk;
+
+	always @(posedge clk) begin
+		if (!stall_out && idx < 10) begin
+			idx += 1;
+		end
+	end
 	
 	always @(idx) begin		
-		if (idx < 10) begin
+		start = 0;
+		x = 16'd0;
+		if (!stall_out && idx < 10) begin
 			start = 1;
-			reset = 0;
-			a = test_data[0][idx];
-			b = test_data[1][idx];
+			x = test_data[0][idx];
 		end
 	end
 	
 	always @(posedge done) begin
 		$display("[function_module_testbench] #%0d: expected %0d, actual %0d", idx, test_data[2][idx], c);
-		reset = 1;
-		start = 0;
-		#20;
-		idx += 1;
+		idx_done += 1;
 	end
 	
-	main test_main(
-		.clk(clk), .start(~start), .reset(~reset), .done(done),
-		.a(~a), .b(~b), .c(c)
+	function_result_pipelined test_function (
+		.clk(clk),
+		.start(start),
+		.done(done),
+		.a(test_data[0][idx]), .b(test_data[1][idx]),
+		.c(c)
 	);
 endmodule
 
@@ -840,12 +849,11 @@ module shift_registers_queue
 	input wire insert,
 	input wire request,
 	input wire [REG_WIDTH-1:0] data_in,
-	output reg [REG_WIDTH-1:0] data_out,
-	output bit empty
+	output reg [REG_WIDTH-1:0] data_out
 );
 	reg [REG_WIDTH-1:0] queue [0:Q_LENGTH-1], queue_next [0:Q_LENGTH-1];
 	int size, size_next;
-	bit full;
+	bit full, empty;
 
 	assign full = (size == Q_LENGTH);
 	assign empty = (size == 0);
@@ -1077,7 +1085,7 @@ module cbrt_minor_stage1 (
 );
 	typedef enum bit {
 		IDLE,
-		MUL_WAIT
+		WAIT
 	} state_t;
 
 	state_t state, state_next;
@@ -1102,11 +1110,11 @@ module cbrt_minor_stage1 (
 				if (!stall_in & valid_in) begin
 					stall_out = 1'b1;
 					start_mul = 1'b1;
-					state_next = MUL_WAIT;
+					state_next = WAIT;
 				end
 			end
 
-			MUL_WAIT: begin
+			WAIT: begin
 				stall_out = 1'b1;
 				if (done_mul) begin
 					stall_out = 1'b0;
@@ -1153,7 +1161,7 @@ module cbrt_minor_stage2 (
 );
 	typedef enum bit {
 		IDLE,
-		MUL_WAIT
+		WAIT
 	} state_t;
 
 	state_t state, state_next;
@@ -1178,11 +1186,11 @@ module cbrt_minor_stage2 (
 				if (!stall_in & valid_in) begin
 					stall_out = 1'b1;
 					start_mul = 1'b1;
-					state_next = MUL_WAIT;
+					state_next = WAIT;
 				end
 			end
 
-			MUL_WAIT: begin
+			WAIT: begin
 				stall_out = 1'b1;
 				if (done_mul) begin
 					stall_out = 1'b0;
@@ -1231,7 +1239,7 @@ module cbrt_minor_stage3 #(
 );
 	typedef enum bit {
 		IDLE,
-		SUB_WAIT
+		WAIT
 	} state_t;
 
 	state_t state, state_next;
@@ -1259,7 +1267,7 @@ module cbrt_minor_stage3 #(
 					if (need_sub) begin
 						stall_out = 1'b1;
 						start_sub = 1'b1;
-						state_next = SUB_WAIT;
+						state_next = WAIT;
 					end else begin
 						next_x_out = x_in;
 						next_y_out = y_in;
@@ -1269,7 +1277,7 @@ module cbrt_minor_stage3 #(
 				end
 			end
 
-			SUB_WAIT: begin
+			WAIT: begin
 				stall_out = 1'b1;
 				if (done_sub) begin
 					stall_out = 1'b0;
@@ -1588,171 +1596,230 @@ module cubic_root_pipelined (
 	endgenerate
 endmodule
 
+module function_roots_wait_stage (
+	input wire clk,
+	input wire valid_sqrt_in,
+	input reg [15:0] res_sqrt_in,
+	input wire valid_cbrt_in,
+	input reg [15:0] res_cbrt_in,
+	output bit valid_out,
+	output reg [15:0] res_sqrt_out,
+	output reg [15:0] res_cbrt_out
+);
+	bit valid_out_next;
+	reg [15:0] res_sqrt_out_next, res_cbrt_out_next;
+
+	always @* begin
+		valid_out_next = 1'b0;
+		res_sqrt_out_next = 16'b0;
+		res_cbrt_out_next = 16'b0;
+
+		if (valid_sqrt_in && valid_cbrt_in) begin
+			valid_out_next = 1'b1;
+			res_sqrt_out_next = res_sqrt_in;
+			res_cbrt_out_next = res_cbrt_in;
+		end
+	end
+
+	always @(posedge clk) begin
+		valid_out <= valid_out_next;
+		res_sqrt_out <= res_sqrt_out_next;
+		res_cbrt_out <= res_cbrt_out_next;
+	end
+endmodule
+
 module function_result_pipelined (
 	input wire clk,
 	input wire start,
+	input wire reset,
 	output bit done,
 	input reg [15:0] a,
 	input reg [15:0] b,
 	output reg [15:0] c,
 
-	output bit start_add,
-	input wire done_add,
-	output reg [15:0] a_add_arg,
-	output reg [15:0] b_add_arg,
-	input reg [15:0] c_add_res,
-
-	output bit start_sqrt,
-	input wire done_sqrt,
-	output reg [15:0] x_sqrt_arg,
-	input reg [15:0] y_sqrt_res,
-
-	output bit start_cbrt,
-	input wire done_cbrt,
-	output reg [15:0] x_cbrt_arg,
-	input reg [15:0] y_cbrt_res
+	input wire stall_in,
+	output wire stall_out
 );
-	bit prev_start = 1'b0;
-	always @(posedge clk) begin
-		prev_start <= start;
-	end
-	wire start_pulse = start && !prev_start;
+	bit start_add;
+	wire done_add;
+	reg [15:0] a_add_arg;
+	reg [15:0] b_add_arg;
+	reg [15:0] c_add_res;
 
-	bit cbrt_valid_q;
-	reg [15:0] cbrt_reg_q;
-	bit sqrt_valid_q;
-	reg [15:0] sqrt_reg_q;
+	bit start_mul;
+	wire done_mul;
+	reg [15:0] a_mul_arg;
+	reg [15:0] b_mul_arg;
+	reg [31:0] c_mul_res;
 
-	bit both_ready;
-	assign both_ready = cbrt_valid_q && sqrt_valid_q;
+	bit start_sqrt;
+	wire done_sqrt;
+	reg [15:0] x_sqrt_arg;
+	reg [15:0] y_sqrt_res;
 
-	typedef enum bit [1:0] {
-		IDLE,
-		ADD_WAIT,
-		OUTPUT
-	} add_state_t;
+	bit start_cbrt;
+	wire done_cbrt;
+	reg [15:0] x_cbrt_arg;
+	reg [15:0] y_cbrt_res;
 
-	add_state_t st, st_next;
-	reg [15:0] a_hold, b_hold;
-	reg [15:0] out_reg_q;
-	bit out_valid_q;
-
-	always @(posedge clk) begin
-		st <= st_next;
-	end
-
-	always @(posedge clk) begin
-		if (start_pulse) begin
-			cbrt_valid_q <= 1'b0;
-			sqrt_valid_q <= 1'b0;
-		end else begin
-			if (done_cbrt) begin
-				cbrt_reg_q <= y_cbrt_res;
-				cbrt_valid_q <= 1'b1;
-			end
-			if (done_sqrt) begin
-				sqrt_reg_q <= y_sqrt_res;
-				sqrt_valid_q <= 1'b1;
-			end
-			if (st == ADD_WAIT && done_add) begin
-				cbrt_valid_q <= 1'b0;
-				sqrt_valid_q <= 1'b0;
-			end
-		end
-	end
-
-	always @(posedge clk) begin
-		if (st == IDLE && both_ready) begin
-			a_hold <= cbrt_reg_q;
-			b_hold <= sqrt_reg_q;
-		end
-		if (st == ADD_WAIT && done_add) begin
-			out_reg_q <= c_add_res;
-			out_valid_q <= 1'b1;
-		end else if (st == OUTPUT) begin
-			out_valid_q <= 1'b0;
-		end
-	end
+	bit valid_out;
+	reg [15:0] res_sqrt_out;
+	reg [15:0] res_cbrt_out;
 
 	always @* begin
-		st_next = st;
-		start_cbrt = 1'b0;
-		x_cbrt_arg = 16'b0;
-		start_sqrt = 1'b0;
-		x_sqrt_arg = 16'b0;
-		start_add = 1'b0;
-		a_add_arg = 16'b0;
-		b_add_arg = 16'b0;
-		done = 1'b0;
-		c = 16'b0;
-
-		if (start_pulse) begin
-			start_cbrt = 1'b1;
-			x_cbrt_arg = a;
-			start_sqrt = 1'b1;
-			x_sqrt_arg = b;
-		end
-
-		case (st)
-			IDLE: begin
-				if (both_ready) begin
-					start_add = 1'b1;
-					a_add_arg = cbrt_reg_q;
-					b_add_arg = sqrt_reg_q;
-					st_next = ADD_WAIT;
-				end
-			end
-
-			ADD_WAIT: begin
-				start_add = 1'b1;
-				a_add_arg = a_hold;
-				b_add_arg = b_hold;
-				if (done_add) begin
-					st_next = OUTPUT;
-				end
-			end
-
-			OUTPUT: begin
-				done = out_valid_q;
-				c = out_reg_q;
-				st_next = IDLE;
-			end
-
-			default: begin
-				st_next = IDLE;
-			end
-		endcase
-	end
-endmodule
-
-module multiplexer
-(
-	input reg [15:0] a1, b1, a2, b2, a3, b3,
-	input wire start1, start2, start3,
-	output reg [15:0] a, b,
-	output bit start
-);
-	always @* begin
-		a = 0;
-		b = 0;
-		start = 0;
 		
-		if (start1) begin
-			a = a1;
-			b = b1;
-			start = start1;
-		end
-		if (start2) begin
-			a = a2;
-			b = b2;
-			start = start2;
-		end
-		if (start3) begin
-			a = a3;
-			b = b3;
-			start = start3;
-		end
 	end
+
+	always @(posedge clk) begin
+		
+	end
+
+	square_root_pipelined u_sqrt (
+		.clk(clk),
+		.start(),
+		.done(),
+		.x(),
+		.y(),
+
+		.start_sub(),
+		.done_sub(),
+		.x_sub_arg(),
+		.b_sub_arg(),
+		.x_sub_res(),
+		.stage_idx_in(),
+		.stage_idx_out(),
+
+		.stall_in(),
+		.stall_out()
+	);
+
+	cubic_root_pipelined u_cbrt (
+		.clk(clk),
+		.start(),
+		.done(),
+		.x(),
+		.y(),
+
+		.start_sub(),
+		.done_sub(),
+		.x_sub_arg(),
+		.b_sub_arg(),
+		.x_sub_res(),
+		.sub_idx_in(),
+		.sub_idx_out(),
+
+		.start_mul(),
+		.done_mul(),
+		.a_mul_arg(),
+		.b_mul_arg(),
+		.c_mul_res(),
+		.mul_idx_in(),
+		.mul_idx_out(),
+
+		.stall_in(),
+		.stall_out()
+	);
+
+	function_roots_wait_stage u_wait (
+		.clk(clk),
+		.valid_sqrt_in(done_sqrt),
+		.res_sqrt_in(y_sqrt_res),
+		.valid_cbrt_in(done_cbrt),
+		.res_cbrt_in(y_cbrt_res),
+		.valid_out(valid_out),
+		.res_sqrt_out(res_sqrt_out),
+		.res_cbrt_out(res_cbrt_out)
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(16),
+		.Q_LENGTH(14)
+	) a_sum_queue_itself (
+		.clk(clk),
+		.reset(reset),
+		.insert(),
+		.request(),
+		.data_in(),
+		.data_out()
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(16),
+		.Q_LENGTH(14)
+	) b_sum_queue_itself (
+		.clk(clk),
+		.reset(reset),
+		.insert(),
+		.request(),
+		.data_in(),
+		.data_out()
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(4),
+		.Q_LENGTH(14)
+	) num_sum_queue (
+		.clk(clk),
+		.reset(reset),
+		.insert(),
+		.request(),
+		.data_in(),
+		.data_out()
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(16),
+		.Q_LENGTH(12)
+	) a_mul_queue_itself (
+		.clk(clk),
+		.reset(reset),
+		.insert(),
+		.request(),
+		.data_in(),
+		.data_out()
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(16),
+		.Q_LENGTH(12)
+	) b_mul_queue_itself (
+		.clk(clk),
+		.reset(reset),
+		.insert(),
+		.request(),
+		.data_in(),
+		.data_out()
+	);
+
+	shift_registers_queue #(
+		.REG_WIDTH(4),
+		.Q_LENGTH(12)
+	) num_mul_queue (
+		.clk(clk),
+		.reset(reset),
+		.insert(),
+		.request(),
+		.data_in(),
+		.data_out()
+	);
+
+	multiplier_pipelined mul_instance (
+		.clk(clk),
+		.start(start_mul),
+		.done(done_mul),
+		.a(a_mul_arg),
+		.b(b_mul_arg),
+		.c(c_mul_res)
+	);
+
+	summator_pipelined add_instance (
+		.clk(clk),
+		.start(valid_out),
+		.done(done),
+		.a(res_sqrt_out),
+		.b(res_cbrt_out),
+		.c(c)
+	);
 endmodule
 
 module seg_indicator
