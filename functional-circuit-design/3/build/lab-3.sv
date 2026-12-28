@@ -266,61 +266,115 @@ module cbrt_module_testbench;
 endmodule
 
 module function_result_testbench;
-	bit clk, start, done, reset, stall_out;
-	reg [4:0] idx_in, idx_in_next;
-	reg [4:0] idx_out;
-	reg [15:0] a, b, c;
-	
-	reg [15:0] test_data [3][10] = '{
-		'{16'd8, 16'd512, 16'd0, 16'd65535, 16'd65535, 16'd27, 16'd1, 16'd1000, 16'd2, 16'd65535},
-		'{16'd4, 16'd49, 16'd1, 16'd65535, 16'd0, 16'd16, 16'd0, 16'd10000, 16'd2, 16'd1},
-		'{16'd4, 16'd15, 16'd1, 16'd295, 16'd40, 16'd7, 16'd1, 16'd110, 16'd2, 16'd41}
-	};
 
-	initial begin
-		reset = 1;
-		#3
-		reset = 0;
-	end
-	
-	always #10 clk = ~clk;
+    bit clk, start, done, reset, stall_out;
+    reg [4:0] idx_in, idx_in_next;
+    reg [4:0] idx_out;
+    reg [15:0] a, b, c;
 
-	always @* begin
-		idx_in_next = idx_in;
-		start = 0;
-		a = 16'b0;
-		b = 16'b0;
+    int cycle_count = 0;
+    int start_cycle [0:9];
+    int previous_start_cycle;
+    bit have_previous_start = 0;
 
-		if (!stall_out && idx_in < 10) begin
-			idx_in_next = idx_in + 1;
-			start = 1;
-			a = test_data[0][idx_in];
-			b = test_data[1][idx_in];
-		end
-	end
+    reg [15:0] test_data [3][10] = '{
+        '{16'd8, 16'd512, 16'd0, 16'd65535, 16'd65535,
+          16'd27, 16'd1, 16'd1000, 16'd2, 16'd65535},
+        '{16'd4, 16'd49, 16'd1, 16'd65535, 16'd0,
+          16'd16, 16'd0, 16'd10000, 16'd2, 16'd1},
+        '{16'd4, 16'd15, 16'd1, 16'd295, 16'd40,
+          16'd7, 16'd1, 16'd110, 16'd2, 16'd41}
+    };
 
-	always @(posedge clk, posedge reset) begin
-		if (reset) begin
-			idx_in <= 4'b0;
-			idx_out <= 4'b0;
-		end else begin
-			idx_in <= idx_in_next;
-		end
-	end
-	
-	always @(posedge done) begin
-		$display("[function_module_testbench] #%0d: expected %0d, actual %0d", idx_out, test_data[2][idx_out], c);
-		idx_out += 1;
-	end
-	
-	function_result_pipelined test_function (
-		.clk(clk),
-		.start(start),
-		.reset(reset),
-		.done(done),
-		.a(a), .b(b), .c(c),
-		.stall_out(stall_out)
-	);
+    initial begin
+        clk = 0;
+        reset = 1;
+        #3 reset = 0;
+    end
+
+    always #5 clk = ~clk;
+
+    always @* begin
+        idx_in_next = idx_in;
+        start = 0;
+        a = 16'b0;
+        b = 16'b0;
+
+        if (!reset && !stall_out && idx_in < 10) begin
+            idx_in_next = idx_in + 1;
+            start = 1;
+            a = test_data[0][idx_in];
+            b = test_data[1][idx_in];
+        end
+    end
+
+    always @(negedge clk or posedge reset) begin
+        if (reset)
+            cycle_count <= 0;
+        else
+            cycle_count <= cycle_count + 1;
+    end
+
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            idx_in <= 0;
+            previous_start_cycle <= 0;
+            have_previous_start <= 0;
+        end else begin
+            idx_in <= idx_in_next;
+
+            if (start && !stall_out) begin
+                start_cycle[idx_in] <= cycle_count;
+
+                if (have_previous_start) begin
+                    $display(
+                        "[function_module_testbench] #%0d: II = %0d cycles",
+                        idx_in,
+                        cycle_count - previous_start_cycle
+                    );
+                end
+
+                previous_start_cycle <= cycle_count;
+                have_previous_start <= 1;
+            end
+        end
+    end
+
+    always @(posedge done or posedge reset) begin
+        if (reset) begin
+            idx_out <= 0;
+        end else begin
+            if (idx_out < 10) begin
+
+                $display(
+                    "[function_module_testbench] #%0d: expected %0d, actual %0d",
+                    idx_out,
+                    test_data[2][idx_out],
+                    c
+                );
+
+                $display(
+                    "[function_module_testbench] #%0d: latency = %0d cycles",
+                    idx_out,
+                    cycle_count - start_cycle[idx_out]
+                );
+
+                idx_out <= idx_out + 1;
+            end
+        end
+    end
+
+    function_result_pipelined test_function (
+        .clk(clk),
+        .start(start),
+        .reset(reset),
+        .done(done),
+        .a(a),
+        .b(b),
+        .c(c),
+        .stall_out(stall_out)
+    );
+
 endmodule
 
 module summator_pipelined

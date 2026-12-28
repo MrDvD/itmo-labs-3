@@ -13,12 +13,13 @@ if __name__ == "__main__":
 
     function_domain_path = os.path.join(pics_path, 'function_domain.pdf')
 
-    context: Dict[str, Any] = {
-        'function_domain_path': os.path.relpath(function_domain_path, 'report'),
-        'experiment': cfg['experiment'],
-    }
+    context: Dict[str, Any] = {}
 
-    # ReportFiller.plot_function_domain(function_domain_path)
+    context['pipeline_metrics'] = ReportFiller.calc_pipeline_metrics(
+        n_lat=[245, 364, 324, 348, 248, 245, 248, 245, 248],
+        ii=[245, 19, 241, 157, 348, 248, 245, 248, 245],
+        f_sim=100 * 1e6
+    )
 
     artifacts = ArtifactsFiller(context, [cfg['report']['dir']])
     artifacts.compile_patterns()
