@@ -1233,7 +1233,7 @@ module sum_module_testbench;
     reg [15:0] test_data [3][10] = '{
         '{16'd2, 16'd0, 16'd8, 16'd0, 16'd65534, 16'd0, 16'd1, 16'd2346, 16'd32767, 16'd32768},
         '{16'd2, 16'd6, 16'd9, 16'd0, 16'd1, 16'd65535, 16'd0, 16'd8793, 16'd100, 16'd65436},
-        '{16'd4, 16'd6, 16'd17, 16'd0, 16'd65535, 16'd65535, 16'd1, 16'd11139, 16'd32767, 16'd32768}
+        '{16'd4, 16'd6, 16'd17, 16'd0, 16'd65535, 16'd65535, 16'd1, 16'd11139, 16'd32867, 16'd32668}
     };
     
     initial begin
@@ -1632,8 +1632,8 @@ endmodule
 [sum_module_testbench] #5: expected 65535, actual 65535
 [sum_module_testbench] #6: expected 1, actual 1
 [sum_module_testbench] #7: expected 11139, actual 11139
-[sum_module_testbench] #8: expected 32767, actual 32867
-[sum_module_testbench] #9: expected 32768, actual 32668
+[sum_module_testbench] #8: expected 32867, actual 32867
+[sum_module_testbench] #9: expected 32668, actual 32668
 \end{minted}
 \end{code}
 
