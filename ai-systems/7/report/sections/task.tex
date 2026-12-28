@@ -9,7 +9,6 @@
     \item \textit{Допускается} использование \path{sklearn.tree.DecisionTreeClassifier} и \path{sklearn.tree.DecisionTreeRegressor}
     \item \textit{Запрещается} использование готовых классов леса, \texttt{BaggingClassifier} и \texttt{BaggingRegressor}.
     \item Реализуйте класс \texttt{MyRandomForest} --- наследник \texttt{BaseEstimator} --- с гиперпараметрами по умолчанию (\texttt{n\_estimators=100}, \texttt{max\_features}, \texttt{min\_samples\_split}, \texttt{min\_samples\_leaf}, \texttt{max\_depth} и др.) и обязательными методами \texttt{fit}, \texttt{predict}, \texttt{predict\_proba}.
-    \item Выберите функцию потерь и метрику качества, обоснуйте выбор.
     \item Проведите EDA и предобработку данных (очистка пропусков, шумов, аномалий и т.\,п.).
     \item Обучите \texttt{MyRandomForest} и \texttt{RandomForestClassifier} из \texttt{sklearn} с параметрами по умолчанию, сравните результаты на тестовой выборке и сформулируйте \textbf{выводы}.
 \end{itemize}
