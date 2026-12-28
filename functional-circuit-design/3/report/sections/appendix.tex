@@ -74,7 +74,7 @@
 
     \end{tikzpicture}
     \caption{Блок-схема алгоритма вычисления умножения чисел $a$ и $b$.}
-    \label{fig:cbrt_algorithm}
+    \label{fig:multiply_algorithm}
 \end{figure}
 
 \vspace*{\fill}
@@ -150,7 +150,7 @@
 
 \end{tikzpicture}
     \caption{Блок-схема алгоритма вычисления квадратного корня числа $x$.}
-    \label{fig:cbrt_algorithm}
+    \label{fig:sqrt_algorithm}
 \end{figure}
 
 \begin{figure}[p]
@@ -248,8 +248,32 @@
 \end{code}
 
 \begin{code}
+\caption{Модуль аппаратной очереди.}
+\label{lst:queue}
+\begin{minted}{verilog}
+// ...
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль стадии квадратного корня.}
+\label{lst:sqrt_stage}
+\begin{minted}{verilog}
+// ...
+\end{minted}
+\end{code}
+
+\begin{code}
 \caption{Модуль квадратного корня.}
 \label{lst:sqrt}
+\begin{minted}{verilog}
+// ...
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль стадии кубического корня.}
+\label{lst:cbrt_stage}
 \begin{minted}{verilog}
 // ...
 \end{minted}
@@ -264,8 +288,24 @@
 \end{code}
 
 \begin{code}
+\caption{Модуль барьера суммирования.}
+\label{lst:sum_barrier}
+\begin{minted}{verilog}
+// ...
+\end{minted}
+\end{code}
+
+\begin{code}
 \caption{Модуль результата функции.}
 \label{lst:function_result}
+\begin{minted}{verilog}
+// ...
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль тестирования функции на плате.}
+\label{lst:function_test}
 \begin{minted}{verilog}
 // ...
 \end{minted}
