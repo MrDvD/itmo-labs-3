@@ -11,5 +11,9 @@ class ReportFiller:
             'n_lat': n_lat,
             't_lat': [n / f_sim * 1e9 for n in n_lat],
             'ii': ii,
-            'throughput': len(ii) * f_sim / sum(ii) / 1e3,
+            'throughput': round(len(ii) * f_sim / sum(ii) / 1e3, 2),
+            'avg': {
+                'n_lat': round(sum(n_lat) / len(n_lat)),
+                'ii': round(sum(ii) / len(ii)),
+            }
         }

@@ -53,7 +53,7 @@
     vlines,
     hlines,
 }
-    № & $n_{\text{lat}}$, тактов & $t_{\text{lat}}$, нс & $II$, тактов & $\overline{\text{Throughput}}$, кГц \\
+    № & $n_{\text{lat}}$, тактов & $t_{\text{lat}}$, нс & $II$, тактов & $\overline{\text{Throughput}}$, $10^3$ 1/с \\
     \BLOCK{ for idx in range(n_rows) }
     \VAR{ idx + 1 } & \VAR{ pm.n_lat[idx] } & \VAR{ "%.4g" | format(pm.t_lat[idx]) } & \VAR{ pm.ii[idx] } & \BLOCK{ if idx == 0 }\SetCell[r=\VAR{ n_rows }]{c, m} \VAR{ "%.4g" | format(pm.throughput) }\BLOCK{ endif } \\
     \BLOCK{ endfor }
