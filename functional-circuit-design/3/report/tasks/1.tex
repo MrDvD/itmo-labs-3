@@ -213,30 +213,27 @@
     \end{itemize}
 \end{itemize}
 
-Состояние модуля полностью определяется парой сигналов \texttt{request} и \texttt{insert}. Для наглядности на рисунках \ref{fig:queue_timing_00}, \ref{fig:queue_timing_01}, \ref{fig:queue_timing_10} и \ref{fig:queue_timing_11} приведены временные диаграммы для всех комбинаций этих сигналов.
+Состояние модуля полностью определяется парой сигналов \texttt{request} и \texttt{insert}. Для наглядности на рисунках \ref{fig:queue_timing_01}, \ref{fig:queue_timing_10} и \ref{fig:queue_timing_11} приведены временные диаграммы для комбинаций этих сигналов.
 
-\begin{figure}
-\centering
-\caption{Временная диаграмма работы модуля аппаратной очереди при \texttt{request = 0} и \texttt{insert = 0}.}
-\label{fig:queue_timing_00}
-\end{figure}
-
-\begin{figure}
+\begin{figure}[h]
 \centering
 \caption{Временная диаграмма работы модуля аппаратной очереди при \texttt{request = 0} и \texttt{insert = 1}.}
 \label{fig:queue_timing_01}
+\includegraphics[width=0.8\textwidth]{resources/queue_request0_insert1.pdf}
 \end{figure}
 
-\begin{figure}
+\begin{figure}[h]
 \centering
 \caption{Временная диаграмма работы модуля аппаратной очереди при \texttt{request = 1} и \texttt{insert = 0}.}
 \label{fig:queue_timing_10}
+\includegraphics[width=0.8\textwidth]{resources/queue_request1_insert0.pdf}
 \end{figure}
 
 \begin{figure}
 \centering
 \caption{Временная диаграмма работы модуля аппаратной очереди при \texttt{request = 1} и \texttt{insert = 1}.}
 \label{fig:queue_timing_11}
+\includegraphics[width=0.8\textwidth]{resources/queue_request1_insert1.pdf}
 \end{figure}
 
 Код модуля аппаратной очереди представлен в листинге \ref{lst:queue} приложения \ref{app:listings}.
@@ -530,7 +527,7 @@
 
 На рисунке \ref{fig:major_pipelined_cbrt} представлена структурная схема конвейерной реализации модуля вычисления кубического корня. Она состоит из 6 мажорных стадий, каждая из которых сама является конвейером из четырёх стадний, как показано на рисунке \ref{fig:minor_pipelined_cbrt}. 
 
-\begin{figure}
+\begin{figure}[h]
 \centering
 \begin{tikzpicture}[
     >=Stealth,
@@ -615,7 +612,7 @@
 \label{fig:major_pipelined_cbrt}
 \end{figure}
 
-\begin{figure}
+\begin{figure}[h]
 \centering
 \begin{tikzpicture}[
     >=Stealth,

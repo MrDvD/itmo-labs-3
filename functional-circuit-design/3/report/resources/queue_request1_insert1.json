@@ -1,0 +1,12 @@
+{
+  "signal": [
+    { "name": "clk", "wave": "p........." },
+    { "name": "reset", "wave": "1.0......." },
+    { "name": "request", "wave": "0....1...." },
+    { "name": "insert", "wave": "0.1.01...." },
+    { "name": "data_in", "wave": "x.==.====.", "data": ["A", "B", "C", "D", "E", "F"] },
+    { "name": "data_out", "wave": "=....=====", "data": ["0", "A", "B", "C", "D", "E"] },
+    { "name": "size (internal)", "wave": "=..==.....", "data": ["0", "1", "2"] }
+  ],
+  "config": { "hscale": 1 }
+}

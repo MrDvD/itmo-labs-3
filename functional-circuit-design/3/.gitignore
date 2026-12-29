@@ -12,6 +12,8 @@ temp/
 pics/
 __pycache__/
 _minted/
+report/resources/*.pdf
+report/resources/*.svg
 
 cyclone-21.1.1.850.qdz
 ModelSimSetup-20.1.1.720-linux.run
