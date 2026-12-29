@@ -7,50 +7,42 @@ module main
 	input reg[15:0] a, b,
 	output reg[16:0] c,
 	output reg[16:0] fictious_c,
-	output bit done,
-	output bit start_status,
+	output bit LED0,
+	output bit LED1,
+	output bit LED2,
+	output bit LED3,
 	output reg [7:0] seg_sel,
 	output reg [7:0] seg_data
 );
-	bit start_status_next, done_next, done_func;
+	bit done_func, stall_out;
 	reg[16:0] c_next, c_func;
 	
 	always @* begin
 		c_next = c;
-		start_status_next = start_status;
-		done_next = done;
+		LED0 = 1'b0;
+		LED1 = 1'b0;
+		LED2 = 1'b0;
+		LED3 = 1'b0;
 
 		if (done_func) begin
-			done_next = 1'b1;
 			c_next = c_func;
-		end
-		if (~start) begin
-			start_status_next = 1'b1;
 		end
 
 		// ignore it (for pins assignment)
 		fictious_c = c;
 	end
 
-	always @(posedge clk, negedge reset) begin
-		if (~reset) begin
-			c <= 17'b0;
-			start_status <= 1'b0;
-			done <= 1'b0;
-		end else begin
-			c <= c_next;
-			start_status <= start_status_next;
-			done <= done_next;
-		end
+	always @(posedge clk) begin
+		c <= c_next;
 	end
 
 	function_result_pipelined func_instance(
 		.clk(clk),
-		.start(start_status),
-		.reset(~reset),
+		.start(1'b1),
+		.reset(1'b0),
 		.done(done_func),
-		.a(a), .b(b), .c(c_func),
-		.stall_out(1'b0)
+		.a(~a), .b(~b), .c(c_func),
+		.stall_out(stall_out)
 	);
 	
 	seg_indicator inds(
