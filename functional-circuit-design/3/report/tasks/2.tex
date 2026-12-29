@@ -151,4 +151,22 @@
 \label{fig:pipelined_func}
 \end{figure}
 
+Интерфейс модуля результата функции имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{a} --- аргумент функции $a$;
+        \item \texttt{b} --- аргумент функции $b$;
+        \item \texttt{start} --- сигнал начала вычисления;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{reset} --- сигнал сброса.
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{y} --- результат применения функции;
+        \item \texttt{done} --- сигнал готовности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий.
+    \end{itemize}
+\end{itemize}
+
 Код модуля результата функции представлен в листинге \ref{lst:function_result} приложения \ref{app:listings}.

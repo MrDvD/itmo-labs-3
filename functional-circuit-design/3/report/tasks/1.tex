@@ -48,6 +48,22 @@
 \label{fig:pipelined_summator}
 \end{figure}
 
+Интерфейс модуля сумматора имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{a} --- первый операнд сложения;
+        \item \texttt{b} --- второй операнд сложения;
+        \item \texttt{start} --- сигнал начала сложения;
+        \item \texttt{clk} --- тактовый сигнал;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{c} --- результат сложения;
+        \item \texttt{done} --- сигнал завершения сложения.
+    \end{itemize}
+\end{itemize}
+
 Код модуля сумматора представлен в листинге \ref{lst:adder} приложения \ref{app:listings}.
 
 \subsubsection{Модуль умножения}
@@ -144,6 +160,30 @@
 \label{fig:pipelined_multiplier}
 \end{figure}
 
+Интерфейс модуля умножения имеет следующий вид:
+\begin{itemize}
+\end{itemize}
+
+Интерфейс стадии умножения имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{a} --- первый операнд умножения;
+        \item \texttt{b} --- второй операнд умножения;
+        \item \texttt{start} --- сигнал начала умножения;
+        \item \texttt{clk} --- тактовый сигнал;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{part\_res} --- промежуточный результат умножения;
+        \item \texttt{valid} --- сигнал валидности данных.
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{width} --- ширина операндов.
+    \end{itemize}
+\end{itemize}
+
 Регистры между всеми стадиями хранят следующую информацию:
 \begin{itemize}
     \item входные операнды \texttt{a} и \texttt{b};
@@ -151,7 +191,7 @@
     \item флаг валидности данных \texttt{valid}.
 \end{itemize}
 
-Код модуля умножения представлен в листинге \ref{lst:multiplier} приложения \ref{app:listings}.
+Код стадии умножения представлен в листинге \ref{lst:multiplier_stage}, а код модуля умножения, который использует эти стадии, --- в листинге \ref{lst:multiplier} приложения \ref{app:listings}.
 
 \subsubsection{Модуль аппаратной очереди}
 
@@ -351,11 +391,118 @@
 \label{fig:minor_pipelined_sqrt}
 \end{figure}
 
-Регистры между всеми мажорными стадиями хранят следующую информацию:
+Интерфейс минорной стадии 0 имеет следующий вид:
 \begin{itemize}
-    \item входной операнд \texttt{x};
-    \item промежуточный результат \texttt{y\_i}, где $i$ --- номер стадии;
-    \item флаг валидности данных \texttt{valid}.
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки входных данных;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки выходных данных.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс минорной стадии 1 имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки входных данных;
+        \item \texttt{done\_sub} --- сигнал готовности результата вычитания;
+        \item \texttt{x\_sub\_res} --- результат вычитания;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки выходных данных;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для вычитания;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для вычитания;
+        \item \texttt{start\_sub} --- сигнал начала вычитания;
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{M\_MASK} --- битовая маска, которая применяется к входным данным при определённом состоянии.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс мажорной стадии имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки входных данных;
+        \item \texttt{done\_sub} --- сигнал готовности результата вычитания;
+        \item \texttt{x\_sub\_res} --- результат вычитания;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки выходных данных;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для вычитания;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для вычитания;
+        \item \texttt{start\_sub} --- сигнал начала вычитания;
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{M\_MASK} --- битовая маска, которая передаётся минорной стадии 1.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс <<фасадной>> стадии имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x} --- входной операнд;
+        \item \texttt{start} --- сигнал начала вычисления;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки входных данных;
+        \item \texttt{done\_sub} --- сигнал готовности результата вычитания;
+        \item \texttt{x\_sub\_res} --- результат вычитания;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{y} --- результат применения корневой функции;
+        \item \texttt{done} --- сигнал готовности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки выходных данных;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для вычитания;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для вычитания;
+        \item \texttt{start\_sub} --- сигнал начала вычитания.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс модуля квадратного корня имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x} --- входной операнд;
+        \item \texttt{start} --- сигнал начала вычисления;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{reset} --- сигнал сброса;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{y} --- результат применения корневой функции;
+        \item \texttt{done} --- сигнал готовности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий.
+    \end{itemize}
 \end{itemize}
 
 Каждая мажорная стадия может обратиться к разделяемому ресурсу, которым является модуль сумматора, для выполнения вычитания. Поскольку в один такт может быть обработан только один запрос, то для синхронизации доступа к этому ресурсу используется \textit{модуль аппаратной очереди} в совокупности с \textit{регистрами отложенной записи}:
@@ -375,7 +522,7 @@
     \item на все стадии, которые находятся до ожидающей стадии, подаётся сигнал \texttt{stall\_in = 1}, который останавливает изменение регистров и, следовательно, выполнение вычислений, что позволяет избежать потери данных до возобновления работы ожидающей стадии.
 \end{itemize}
 
-Код стадии квадратного корня представлен в листинге \ref{lst:sqrt_stage}, а код модуля квадратного корня, который вкладывает в себя разделяемые ресурсы и необходимую логику, --- в листинге \ref{lst:sqrt} приложения \ref{app:listings}.
+Код минорных стадий квадратного корня представлен в листингах \ref{lst:sqrt_minor_stage_0} и \ref{lst:sqrt_minor_stage_1}, мажорной стадии, которая использует эти минорные стадии, --- в листинге \ref{lst:sqrt_major_stage}, <<фасадной>> стадии, которая использует мажорные стадии, --- в листинге \ref{lst:sqrt_stage}, а код модуля квадратного корня, который вкладывает в себя разделяемые ресурсы и необходимую логику, --- в листинге \ref{lst:sqrt} приложения \ref{app:listings}.
 
 \subsubsection{Модуль кубического корня}
 
@@ -546,14 +693,160 @@
 \label{fig:minor_pipelined_cbrt}
 \end{figure}
 
-Регистры между всеми стадиями хранят следующую информацию:
+Интерфейс минорной стадии 0 имеет следующий вид:
 \begin{itemize}
-    \item входной операнд \texttt{x};
-    \item промежуточный результат \texttt{y\_i}, где $i$ --- номер стадии;
-    \item промежуточный результат \texttt{b\_buf\_i}, где $i$ --- номер стадии;
-    \item флаг валидности данных \texttt{valid}.
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{b\_buf\_in} --- входной буферный операнд;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{b\_buf\_out} --- выходной буферный операнд;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс минорных стадий 1, 2 имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{b\_buf\_in} --- входной буферный операнд;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+        \item \texttt{done\_mul} --- сигнал готовности результата умножения;
+        \item \texttt{c\_mul\_res} --- результат умножения
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{b\_buf\_out} --- выходной буферный операнд;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий;
+        \item \texttt{a\_mul\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_mul\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_mul} --- сигнал начала умножения.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс минорной стадии 3 имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{b\_buf\_in} --- входной буферный операнд;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+        \item \texttt{done\_sub} --- сигнал готовности результата умножения;
+        \item \texttt{x\_sub\_res} --- результат умножения
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{b\_buf\_out} --- выходной буферный операнд;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_sub} --- сигнал начала умножения;
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{S\_VAL} --- номер сдвига значения $b$.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс мажорной стадии имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+        \item \texttt{done\_sub} --- сигнал готовности результата умножения;
+        \item \texttt{x\_sub\_res} --- результат умножения;
+        \item \texttt{done\_mul} --- сигнал готовности результата умножения;
+        \item \texttt{c\_mul\_res} --- результат умножения;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_sub} --- сигнал начала умножения;
+        \item \texttt{a\_mul\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_mul\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_mul} --- сигнал начала умножения;
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{S\_VAL} --- номер сдвига значения $b$ для минорной стадии 3.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс <<фасадной>> стадии имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x} --- входной операнд;
+        \item \texttt{start} --- сигнал начала вычисления;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+        \item \texttt{done\_sub} --- сигнал готовности результата умножения;
+        \item \texttt{x\_sub\_res} --- результат умножения;
+        \item \texttt{done\_mul} --- сигнал готовности результата умножения;
+        \item \texttt{c\_mul\_res} --- результат умножения;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{y} --- результат применения корневой функции;
+        \item \texttt{done} --- сигнал готовности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_sub} --- сигнал начала умножения;
+        \item \texttt{a\_mul\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_mul\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_mul} --- сигнал начала умножения.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс модуля кубического корня имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x} --- входной операнд;
+        \item \texttt{start} --- сигнал начала вычисления;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{reset} --- сигнал сброса;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{y} --- результат применения корневой функции;
+        \item \texttt{done} --- сигнал готовности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий.
+    \end{itemize}
 \end{itemize}
 
 Каждая мажорная стадия может обратиться к разделяемым ресурсам, которыми являются модули сумматора и умножения, для выполнения вычитания и умножения соответственно. Поскольку в один такт может быть обработан только один запрос на вычитание и один запрос на умножение, то для синхронизации доступа к этим ресурсам используются \textit{две аппаратные очереди} в совокупности с \textit{регистрами отложенной записи}.
 
-Логика синхронизации доступа к разделяемым ресурсам аналогична описанной в разделе \ref{sec:sqrt_module}. Код стадии кубического корня представлен в листинге \ref{lst:cbrt_stage}, а код модуля кубического корня, который включает в себя разделяемые ресурсы и необходимую логику, --- в листинге \ref{lst:cbrt} приложения \ref{app:listings}.
+Логика синхронизации доступа к разделяемым ресурсам аналогична описанной в разделе \ref{sec:sqrt_module}. Код минорных стадий кубического корня представлен в листингах \ref{lst:cbrt_minor_stage_0}, \ref{lst:cbrt_minor_stage_1}, \ref{lst:cbrt_minor_stage_2} и \ref{lst:cbrt_minor_stage_3}, мажорной стадии, которая использует эти минорные стадии, --- в листинге \ref{lst:cbrt_major_stage}, <<фасадной>> стадии, которая использует мажорные стадии, --- в листинге \ref{lst:cbrt_stage}, а код модуля кубического корня, который включает в себя разделяемые ресурсы и необходимую логику, --- в листинге \ref{lst:cbrt} приложения \ref{app:listings}.

@@ -235,7 +235,73 @@
 \caption{Модуль сумматора.}
 \label{lst:adder}
 \begin{minted}{verilog}
-// ...
+module summator_pipelined
+(
+    input wire clk,
+    input wire start,
+    output bit done,
+    input reg [15:0] a, b,
+    output reg [15:0] c
+);
+    reg [15:0] c_buf, c_buf_next, c_res;
+    bit done_q, done_next;
+    
+    assign c_res = a + b;
+    assign c = c_buf;
+    assign done = done_q;
+    
+    always @(posedge clk) begin
+        c_buf <= c_buf_next;
+        done_q <= done_next;
+    end
+    
+    always @* begin
+        c_buf_next = c_buf;
+        done_next = 1'b0;
+        if (start) begin
+            c_buf_next = c_res;
+            done_next = 1'b1;
+        end
+    end
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль стадии умножителя.}
+\label{lst:multiplier_stage}
+\begin{minted}{verilog}
+module mult_stage
+#(
+    parameter int STAGE_IDX = 0
+) (
+    input wire clk,
+    input wire valid_in,
+    input reg [15:0] a_in,
+    input reg [15:0] b_in,
+    input reg [31:0] part_res_in,
+    output bit valid_out,
+    output reg [15:0] a_out,
+    output reg [15:0] b_out,
+    output reg [31:0] part_res_out
+);
+    reg [31:0] part_res_out_next;
+    
+    always @* begin
+        if (b_in[STAGE_IDX]) begin
+            part_res_out_next = part_res_in + ({16'b0, a_in} << STAGE_IDX);
+        end else begin
+            part_res_out_next = part_res_in;
+        end
+    end
+
+    always @(posedge clk) begin
+        valid_out <= valid_in;
+        a_out <= a_in;
+        b_out <= b_in;
+        part_res_out <= part_res_out_next;
+    end
+endmodule
 \end{minted}
 \end{code}
 
@@ -243,7 +309,45 @@
 \caption{Модуль умножителя.}
 \label{lst:multiplier}
 \begin{minted}{verilog}
-// ...
+module multiplier_pipelined (
+    input wire clk,
+    input wire start,
+    output bit done,
+    input reg [15:0] a,
+    input reg [15:0] b,
+    output reg [31:0] c
+);
+    reg valid_bus [0:16];
+    reg [15:0] a_bus [0:16];
+    reg [15:0] b_bus [0:16];
+    reg [31:0] part_res_bus [0:16];
+
+    assign valid_bus[0] = start;
+    assign a_bus[0] = a;
+    assign b_bus[0] = b;
+    assign part_res_bus[0] = 32'b0;
+    assign done = valid_bus[16];
+    assign c = part_res_bus[16];
+
+    genvar i;
+    generate
+        for (i = 0; i < 16; i++) begin : mul_stage_loop
+            mult_stage #(
+                .STAGE_IDX(i)
+            ) u_stage (
+                .clk(clk),
+                .valid_in(valid_bus[i]),
+                .a_in(a_bus[i]),
+                .b_in(b_bus[i]),
+                .part_res_in(part_res_bus[i]),
+                .valid_out(valid_bus[i+1]),
+                .a_out(a_bus[i+1]),
+                .b_out(b_bus[i+1]),
+                .part_res_out(part_res_bus[i+1])
+            );
+        end
+    endgenerate
+endmodule
 \end{minted}
 \end{code}
 
@@ -251,15 +355,339 @@
 \caption{Модуль аппаратной очереди.}
 \label{lst:queue}
 \begin{minted}{verilog}
-// ...
+module shift_registers_queue
+#(
+    parameter int REG_WIDTH,
+    parameter int Q_LENGTH
+)
+(
+    input wire clk,
+    input wire reset,
+    input wire insert,
+    input wire request,
+    input wire [REG_WIDTH-1:0] data_in,
+    output reg [REG_WIDTH-1:0] data_out
+);
+    reg [REG_WIDTH-1:0] queue [0:Q_LENGTH-1], queue_next [0:Q_LENGTH-1];
+    int size, size_next;
+    bit full, empty;
+
+    assign full = (size == Q_LENGTH);
+    assign empty = (size == 0);
+
+    always @* begin
+        data_out = {REG_WIDTH{1'b0}};
+        size_next = size;
+        queue_next = queue;
+
+        case ({request, insert})
+            2'b00: begin
+                // do nothing
+            end
+            2'b01: begin
+                if (!full) begin
+                    for (int k = Q_LENGTH - 1; k > 0; k--) begin
+                        queue_next[k] = queue[k - 1];
+                    end
+                    queue_next[0] = data_in;
+                    size_next = size + 1;
+                end
+            end
+            2'b10: begin
+                if (!empty) begin
+                    queue_next[size - 1] = {REG_WIDTH{1'b0}};
+                    data_out = queue[size - 1];
+                    size_next = size - 1;
+                end
+            end
+            2'b11: begin
+                if (!empty) begin
+                    for (int k = Q_LENGTH - 1; k > 0; k--) begin
+                        queue_next[k] = queue[k - 1];
+                    end
+                    queue_next[0] = data_in;
+                    data_out = queue[size - 1];
+                end else begin
+                    data_out = data_in;
+                end
+            end
+        endcase
+    end
+
+    always @(posedge clk, posedge reset) begin
+        if (reset) begin
+            size <= 0;
+            for (int i = 0; i < Q_LENGTH; i++) begin
+                queue[i] <= '0;
+            end
+        end else begin
+            size <= size_next;
+            queue <= queue_next;
+        end
+    end
+endmodule
 \end{minted}
 \end{code}
 
 \begin{code}
-\caption{Модуль стадии квадратного корня.}
+\caption{Модуль минорной стадии 0 квадратного корня.}
+\label{lst:sqrt_minor_stage_0}
+\begin{minted}{verilog}
+module sqrt_minor_stage0 (
+    input  logic        clk,
+    input  logic        stall_in,
+    output logic        stall_out,
+    input  logic        valid_in,
+    input  logic [15:0] x_in,
+    input  logic [15:0] y_in,
+    output logic        valid_out,
+    output logic [15:0] x_out,
+    output logic [15:0] y_out
+);
+    bit valid_out_next;
+    bit [15:0] x_out_next, y_out_next;
+
+    always @* begin
+        stall_out = 0;
+        valid_out_next = 0;
+        x_out_next = 0;
+        y_out_next = 0;
+
+        if (valid_in) begin
+            valid_out_next = valid_in;
+            x_out_next = x_in;
+            y_out_next = (y_in >> 1);
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!stall_in) begin
+            valid_out <= valid_out_next;
+            x_out <= x_out_next;
+            y_out <= y_out_next;
+        end
+    end
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль минорной стадии 1 квадратного корня.}
+\label{lst:sqrt_minor_stage_1}
+\begin{minted}{verilog}
+module sqrt_minor_stage1
+#(
+    parameter logic [15:0] M_MASK
+) (
+    input wire clk,
+    input wire stall_in,
+    output bit stall_out,
+    input wire valid_in,
+    input wire [15:0] x_in,
+    input wire [15:0] y_in,
+    output bit valid_out,
+    output reg [15:0] x_out,
+    output reg [15:0] y_out,
+    output bit start_sub,
+    input wire done_sub,
+    output reg [15:0] x_sub_arg,
+    output reg [15:0] b_sub_arg,
+    input wire [15:0] x_sub_res
+);
+    typedef enum bit {
+        IDLE,
+        WAIT
+    } state_t;
+
+    state_t state, state_next;
+
+    bit [15:0] b, next_x_out, next_y_out;
+    bit need_sub, next_valid_out;
+
+    assign b = (y_in << 1) | M_MASK;
+    assign need_sub = x_in >= b;
+    assign x_sub_arg = x_in;
+    assign b_sub_arg = -b;
+
+    always @* begin
+        state_next = state;
+        next_x_out = 16'b0;
+        next_y_out = 16'b0;
+        next_valid_out = 1'b0;
+        start_sub = 1'b0;
+        stall_out = 1'b0;
+
+        case (state)
+            IDLE: begin
+                if (!stall_in & valid_in) begin
+                    if (need_sub) begin
+                        stall_out = 1'b1;
+                        start_sub = 1'b1;
+                        state_next = WAIT;
+                    end else begin
+                        next_x_out = x_in;
+                        next_y_out = y_in;
+                        next_valid_out = valid_in;
+                    end
+                end
+            end
+
+            WAIT: begin
+                stall_out = 1'b1;
+                if (done_sub) begin
+                    stall_out = 1'b0;
+                    next_x_out = x_sub_res;
+                    next_y_out = y_in | M_MASK;
+                    next_valid_out = valid_in;
+                    state_next = IDLE;
+                end
+            end
+
+            default: state_next = IDLE;
+        endcase
+    end
+
+    always @(posedge clk) begin    
+        if (!stall_in) begin
+            state <= state_next;
+            valid_out <= next_valid_out;
+            x_out <= next_x_out;
+            y_out <= next_y_out;
+        end
+    end
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль мажорной стадии квадратного корня.}
+\label{lst:sqrt_major_stage}
+\begin{minted}{verilog}
+module sqrt_major_stage #(
+    parameter reg [15:0] M_MASK
+) (
+    input wire clk,
+    input wire stall_in,
+    output bit stall_out,
+    input wire valid_in,
+    input wire [15:0] x_in,
+    input wire [15:0] y_in,
+    output reg valid_out,
+    output reg [15:0] x_out,
+    output reg [15:0] y_out,
+    output bit start_sub,
+    input wire done_sub,
+    output reg [15:0] x_sub_arg,
+    output reg [15:0] b_sub_arg,
+    input wire [15:0] x_sub_res
+);
+    reg valid_between;
+    reg [15:0] x_between;
+    reg [15:0] y_between;
+
+    bit stall_out_m1, stall_out_m2;
+    assign stall_out = stall_out_m1 | stall_out_m2;
+
+    sqrt_minor_stage0 u_mu0 (
+        .clk(clk),
+        .stall_in(stall_in | stall_out_m2),
+        .stall_out(stall_out_m1),
+        .valid_in(valid_in),
+        .x_in(x_in),
+        .y_in(y_in),
+        .valid_out(valid_between),
+        .x_out(x_between),
+        .y_out(y_between)
+    );
+
+    sqrt_minor_stage1 #(
+        .M_MASK(M_MASK)
+    ) u_mu1 (
+        .clk(clk),
+        .stall_in(stall_in),
+        .stall_out(stall_out_m2),
+        .valid_in(valid_between),
+        .x_in(x_between),
+        .y_in(y_between),
+        .valid_out(valid_out),
+        .x_out(x_out),
+        .y_out(y_out),
+        .start_sub(start_sub),
+        .done_sub(done_sub),
+        .x_sub_arg(x_sub_arg),
+        .b_sub_arg(b_sub_arg),
+        .x_sub_res(x_sub_res)
+    );
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль <<фасадной>> стадии квадратного корня.}
 \label{lst:sqrt_stage}
 \begin{minted}{verilog}
-// ...
+module square_root_stage (
+    input wire clk,
+    input wire start,
+    output bit done,
+    input reg [15:0] x,
+    output reg [15:0] y,
+
+    output logic [0:7] start_sub,
+    input logic [0:7] done_sub,
+    output logic [0:7][15:0] x_sub_arg,
+    output logic [0:7][15:0] b_sub_arg,
+    input logic [0:7][15:0] x_sub_res,
+    
+    input wire stall_in,
+    output wire stall_out
+);
+    reg valid_bus [0:8];
+    reg [15:0] x_bus [0:8];
+    reg [15:0] y_bus [0:8];
+    bit stall_bus [0:8];
+    bit stall_down [0:8];
+
+    assign valid_bus[0] = start;
+    assign x_bus[0] = x;
+    assign y_bus[0] = 16'b0;
+    assign done = valid_bus[8];
+    assign y = y_bus[8];
+    assign stall_out = stall_down[0];
+
+    always @* begin
+        stall_down[8] = stall_in;
+        for (int k = 7; k >= 0; k--) begin
+            stall_down[k] = stall_bus[k] | stall_down[k + 1];
+        end
+    end
+
+    genvar i;
+    generate
+        for (i = 0; i < 8; i++) begin : gen_major_stages_sqrt
+            localparam reg [15:0] CUR_MASK = 16'h0001 << (14 - 2 * i);
+
+            sqrt_major_stage #(
+                .M_MASK(CUR_MASK)
+            ) u_major (
+                .clk(clk),
+                .stall_in(stall_down[i + 1]),
+                .stall_out(stall_bus[i]),
+                .valid_in(valid_bus[i]),
+                .x_in(x_bus[i]),
+                .y_in(y_bus[i]),
+                .valid_out(valid_bus[i + 1]),
+                .x_out(x_bus[i + 1]),
+                .y_out(y_bus[i + 1]),
+                .start_sub(start_sub[i]),
+                .done_sub(done_sub[i]),
+                .x_sub_arg(x_sub_arg[i]),
+                .b_sub_arg(b_sub_arg[i]),
+                .x_sub_res(x_sub_res[i])
+            );
+        end
+    endgenerate
+endmodule
 \end{minted}
 \end{code}
 
@@ -267,15 +695,622 @@
 \caption{Модуль квадратного корня.}
 \label{lst:sqrt}
 \begin{minted}{verilog}
-// ...
+module square_root_pipelined (
+    input wire clk,
+    input wire start,
+    input wire reset,
+    output bit done,
+    input reg [15:0] x,
+    output reg [15:0] y,
+
+    input wire stall_out
+);
+    bit start_sub, done_sub;
+
+    reg [15:0] a_sub, b_sub, c_sub;
+    reg [2:0] num_sub_qhead, num_sub_qtail;
+
+    logic [0:7] stage_start_sub;
+    logic [0:7] sub_queued_bus, sub_queued_bus_next;
+    logic [0:7] done_sub_bus, done_sub_bus_next;
+    logic [0:7][15:0] sub_result_bus, sub_result_bus_next;
+    logic [0:7][15:0] stage_x_arg;
+    logic [0:7][15:0] stage_b_arg;
+    int sub_idx_out_next;
+
+    // enqueueing the arguments for summator
+    always @* begin
+        sub_queued_bus_next = sub_queued_bus;
+        sub_result_bus_next = sub_result_bus;
+        done_sub_bus_next = done_sub_bus;
+        sub_idx_out_next = -1;
+        num_sub_qhead = 3'b0;
+        start_sub = 1'b0;
+        a_sub = 16'b0;
+        b_sub = 16'b0;
+
+        for (int k = 0; k < 8; k++) begin
+            if (!sub_queued_bus[k] && stage_start_sub[k]) begin
+                sub_queued_bus_next[k] = 1'b1;
+                done_sub_bus_next[k] = 1'b0;
+            end
+            if (sub_queued_bus[k]) begin
+                sub_idx_out_next = k;
+            end
+        end
+        if (sub_idx_out_next != -1) begin
+            num_sub_qhead = sub_idx_out_next;
+            sub_queued_bus_next[num_sub_qhead] = 1'b0;
+            start_sub = 1'b1;
+            a_sub = stage_x_arg[num_sub_qhead];
+            b_sub = stage_b_arg[num_sub_qhead];
+        end
+
+        if (done_sub) begin
+            done_sub_bus_next[num_sub_qtail] = 1'b1;
+            sub_result_bus_next[num_sub_qtail] = c_sub;
+        end
+    end
+
+    always @(posedge clk, posedge reset) begin
+        if (reset) begin
+            sub_queued_bus <= 8'b0;
+            done_sub_bus <= 8'b0;
+            sub_result_bus <= '{8{16'b0}};
+        end else begin
+            sub_queued_bus <= sub_queued_bus_next;
+            done_sub_bus <= done_sub_bus_next;
+            sub_result_bus <= sub_result_bus_next;
+        end
+    end
+
+    square_root_stage sqrt_instance(
+        .clk(clk),
+        .start(start),
+        .done(done),
+        .x(x), .y(y),
+
+        .start_sub(stage_start_sub), .done_sub(done_sub_bus),
+        .x_sub_arg(stage_x_arg), .b_sub_arg(stage_b_arg),
+        .x_sub_res(sub_result_bus),
+
+        .stall_in(1'b0),
+        .stall_out(stall_out)
+    );
+
+    shift_registers_queue #(
+        .REG_WIDTH(3),
+        .Q_LENGTH(8)
+    ) num_queue (
+        .clk(clk),
+        .reset(reset),
+        .insert(start_sub),
+        .request(done_sub),
+        .data_in(num_sub_qhead),
+        .data_out(num_sub_qtail)
+    );
+    
+    summator_pipelined sum_instance(
+        .clk(clk),
+        .start(start_sub),
+        .done(done_sub),
+        .a(a_sub), .b(b_sub),
+        .c(c_sub)
+    );
+endmodule
 \end{minted}
 \end{code}
 
 \begin{code}
-\caption{Модуль стадии кубического корня.}
+\caption{Модуль минорной стадии 0 кубического корня.}
+\label{lst:cbrt_minor_stage_0}
+\begin{minted}{verilog}
+module cbrt_minor_stage0 (
+    input reg clk,
+    input bit stall_in,
+    output bit stall_out,
+    input reg valid_in,
+    input reg [15:0] x_in,
+    input reg [15:0] y_in,
+    input reg [31:0] b_buf_in,
+    output reg valid_out,
+    output reg [15:0] x_out,
+    output reg [15:0] y_out,
+    output reg [31:0] b_buf_out
+);
+    reg [15:0] x_out_next, y_out_next;
+    reg [31:0] b_buf_next;
+    bit valid_out_next;
+
+    always @* begin
+        stall_out = 0;
+        valid_out_next = 0;
+        x_out_next = 0;
+        y_out_next = 0;
+        b_buf_next = 0;
+
+        if (valid_in) begin
+            valid_out_next = valid_in;
+            x_out_next = x_in;
+            y_out_next = y_in << 1;
+            b_buf_next = b_buf_in;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!stall_in) begin
+            valid_out <= valid_out_next;
+            x_out <= x_out_next;
+            y_out <= y_out_next;
+            b_buf_out <= b_buf_next;
+        end
+    end
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль минорной стадии 1 кубического корня.}
+\label{lst:cbrt_minor_stage_1}
+\begin{minted}{verilog}
+module cbrt_minor_stage1 (
+    input reg clk,
+    input bit stall_in,
+    output bit stall_out,
+    input reg valid_in,
+    input reg [15:0] x_in,
+    input reg [15:0] y_in,
+    input reg [31:0] b_buf_in,
+    output reg valid_out,
+    output reg [15:0] x_out,
+    output reg [15:0] y_out,
+    output reg [31:0] b_buf_out,
+    output bit start_mul,
+    input wire done_mul,
+    output reg [15:0] a_mul_arg,
+    output reg [15:0] b_mul_arg,
+    input reg [31:0] c_mul_res
+);
+    typedef enum bit {
+        IDLE,
+        WAIT
+    } state_t;
+
+    state_t state, state_next;
+
+    reg [15:0] next_x_out, next_y_out;
+    reg [31:0] next_b_buf;
+    bit next_valid_out;
+
+    always @* begin
+        state_next = state;
+        a_mul_arg = 16'd3;
+        b_mul_arg = y_in;
+        next_x_out = 16'b0;
+        next_y_out = 16'b0;
+        next_b_buf = 32'b0;
+        next_valid_out = 1'b0;
+        start_mul = 1'b0;
+        stall_out = 1'b0;
+
+        case (state)
+            IDLE: begin
+                if (!stall_in & valid_in) begin
+                    stall_out = 1'b1;
+                    start_mul = 1'b1;
+                    state_next = WAIT;
+                end
+            end
+
+            WAIT: begin
+                stall_out = 1'b1;
+                if (done_mul) begin
+                    stall_out = 1'b0;
+                    next_x_out = x_in;
+                    next_y_out = y_in;
+                    next_b_buf = c_mul_res;
+                    next_valid_out = valid_in;
+                    state_next = IDLE;
+                end
+            end
+
+            default: state_next = IDLE;
+        endcase
+    end
+
+    always @(posedge clk) begin
+        if (!stall_in) begin
+            state <= state_next;
+            valid_out <= next_valid_out;
+            x_out <= next_x_out;
+            y_out <= next_y_out;
+            b_buf_out <= next_b_buf;
+        end
+    end
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль минорной стадии 2 кубического корня.}
+\label{lst:cbrt_minor_stage_2}
+\begin{minted}{verilog}
+module cbrt_minor_stage2 (
+    input reg clk,
+    input bit stall_in,
+    output bit stall_out,
+    input reg valid_in,
+    input reg [15:0] x_in,
+    input reg [15:0] y_in,
+    input reg [31:0] b_buf_in,
+    output reg valid_out,
+    output reg [15:0] x_out,
+    output reg [15:0] y_out,
+    output reg [31:0] b_buf_out,
+    output bit start_mul,
+    input wire done_mul,
+    output reg [15:0] a_mul_arg,
+    output reg [15:0] b_mul_arg,
+    input reg [31:0] c_mul_res
+);
+    typedef enum bit {
+        IDLE,
+        WAIT
+    } state_t;
+
+    state_t state, state_next;
+
+    reg [15:0] next_x_out, next_y_out;
+    reg [31:0] next_b_buf;
+    bit next_valid_out;
+
+    always @* begin
+        state_next = state;
+        a_mul_arg = y_in + 16'd1;
+        b_mul_arg = b_buf_in[15:0];
+        next_x_out = 16'b0;
+        next_y_out = 16'b0;
+        next_b_buf = 32'b0;
+        next_valid_out = 1'b0;
+        start_mul = 1'b0;
+        stall_out = 1'b0;
+
+        case (state)
+            IDLE: begin
+                if (!stall_in & valid_in) begin
+                    stall_out = 1'b1;
+                    start_mul = 1'b1;
+                    state_next = WAIT;
+                end
+            end
+
+            WAIT: begin
+                stall_out = 1'b1;
+                if (done_mul) begin
+                    stall_out = 1'b0;
+                    next_x_out = x_in;
+                    next_y_out = y_in;
+                    next_b_buf = c_mul_res;
+                    next_valid_out = valid_in;
+                    state_next = IDLE;
+                end
+            end
+
+            default: state_next = IDLE;
+        endcase
+    end
+
+    always @(posedge clk) begin
+        if (!stall_in) begin
+            state <= state_next;
+            valid_out <= next_valid_out;
+            x_out <= next_x_out;
+            y_out <= next_y_out;
+            b_buf_out <= next_b_buf;
+        end
+    end
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль минорной стадии 3 кубического корня.}
+\label{lst:cbrt_minor_stage_3}
+\begin{minted}{verilog}
+module cbrt_minor_stage3 #(
+    parameter int S_VAL
+) (
+    input reg clk,
+    input bit stall_in,
+    output bit stall_out,
+    input reg valid_in,
+    input reg [15:0] x_in,
+    input reg [15:0] y_in,
+    input reg [31:0] b_buf_in,
+    output reg valid_out,
+    output reg [15:0] x_out,
+    output reg [15:0] y_out,
+    output reg [31:0] b_buf_out,
+    output bit start_sub,
+    input wire done_sub,
+    output reg [15:0] x_sub_arg,
+    output reg [15:0] b_sub_arg,
+    input reg [15:0] x_sub_res
+);
+    typedef enum bit {
+        IDLE,
+        WAIT
+    } state_t;
+
+    state_t state, state_next;
+
+    reg [15:0] next_x_out, next_y_out;
+    reg [31:0] next_b_buf, b_shifted;
+    bit next_valid_out, need_sub;
+
+    assign b_shifted = (b_buf_in + 32'd1) << S_VAL;
+    assign need_sub = x_in >= b_shifted;
+
+    always @* begin
+        state_next = state;
+        start_sub = 1'b0;
+        next_valid_out = 1'b0;
+        next_x_out = 16'b0;
+        next_y_out = 16'b0;
+        next_b_buf = 32'b0;
+        x_sub_arg = x_in;
+        b_sub_arg = -b_shifted[15:0];
+        stall_out = 1'b0;
+
+        case (state)
+            IDLE: begin
+                if (!stall_in & valid_in) begin
+                    if (need_sub) begin
+                        stall_out = 1'b1;
+                        start_sub = 1'b1;
+                        state_next = WAIT;
+                    end else begin
+                        next_x_out = x_in;
+                        next_y_out = y_in;
+                        next_b_buf = b_buf_in;
+                        next_valid_out = valid_in;
+                    end
+                end
+            end
+
+            WAIT: begin
+                stall_out = 1'b1;
+                if (done_sub) begin
+                    stall_out = 1'b0;
+                    next_x_out = x_sub_res;
+                    next_y_out = y_in + 16'd1;
+                    next_b_buf = b_buf_in;
+                    next_valid_out = valid_in;
+                    state_next = IDLE;
+                end
+            end
+
+            default: state_next = IDLE;
+        endcase
+    end
+
+    always @(posedge clk) begin
+        if (!stall_in) begin
+            state <= state_next;
+            valid_out <= next_valid_out;
+            x_out <= next_x_out;
+            y_out <= next_y_out;
+            b_buf_out <= next_b_buf;
+        end
+    end
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль мажорной стадии кубического корня.}
+\label{lst:cbrt_major_stage}
+\begin{minted}{verilog}
+module cbrt_major_stage #(
+    parameter int S_VAL
+) (
+    input reg clk,
+    input bit stall_in,
+    output bit stall_out,
+    input reg valid_in,
+    input reg [15:0] x_in,
+    input reg [15:0] y_in,
+    output reg valid_out,
+    output reg [15:0] x_out,
+    output reg [15:0] y_out,
+    output bit start_sub,
+    input wire done_sub,
+    output reg [15:0] x_sub_arg,
+    output reg [15:0] b_sub_arg,
+    input reg [15:0] x_sub_res,
+    output logic [0:1] start_mul,
+    input logic [0:1] done_mul,
+    output logic [0:1][15:0] a_mul_arg,
+    output logic [0:1][15:0] b_mul_arg,
+    input logic [0:1][31:0] c_mul_res
+);
+    bit stall_bus [0:4];
+    bit stall_down [0:4];
+    bit valid_bus [0:4];
+    reg [15:0] x_bus [0:4];
+    reg [15:0] y_bus [0:4];
+    reg [31:0] b_buf_bus [0:4];
+
+    assign valid_bus[0] = valid_in;
+    assign x_bus[0] = x_in;
+    assign y_bus[0] = y_in;
+    assign b_buf_bus[0] = 32'b0;
+    assign valid_out = valid_bus[4];
+    assign x_out = x_bus[4];
+    assign y_out = y_bus[4];
+    assign stall_out = stall_down[0];
+
+    always @* begin
+        stall_down[4] = stall_in;
+        for (int k = 3; k >= 0; k--) begin
+            stall_down[k] = stall_bus[k] | stall_down[k + 1];
+        end
+    end
+
+    cbrt_minor_stage0 u_mu0 (
+        .clk(clk),
+        .stall_in(stall_down[1]),
+        .stall_out(stall_bus[0]),
+        .valid_in(valid_bus[0]),
+        .x_in(x_bus[0]),
+        .y_in(y_bus[0]),
+        .b_buf_in(b_buf_bus[0]),
+        .valid_out(valid_bus[1]),
+        .x_out(x_bus[1]),
+        .y_out(y_bus[1]),
+        .b_buf_out(b_buf_bus[1])
+    );
+
+    cbrt_minor_stage1 u_mu1 (
+        .clk(clk),
+        .stall_in(stall_down[2]),
+        .stall_out(stall_bus[1]),
+        .valid_in(valid_bus[1]),
+        .x_in(x_bus[1]),
+        .y_in(y_bus[1]),
+        .b_buf_in(b_buf_bus[1]),
+        .valid_out(valid_bus[2]),
+        .x_out(x_bus[2]),
+        .y_out(y_bus[2]),
+        .b_buf_out(b_buf_bus[2]),
+        .start_mul(start_mul[0]),
+        .done_mul(done_mul[0]),
+        .a_mul_arg(a_mul_arg[0]),
+        .b_mul_arg(b_mul_arg[0]),
+        .c_mul_res(c_mul_res[0])
+    );
+
+    cbrt_minor_stage2 u_mu2 (
+        .clk(clk),
+        .stall_in(stall_down[3]),
+        .stall_out(stall_bus[2]),
+        .valid_in(valid_bus[2]),
+        .x_in(x_bus[2]),
+        .y_in(y_bus[2]),
+        .b_buf_in(b_buf_bus[2]),
+        .valid_out(valid_bus[3]),
+        .x_out(x_bus[3]),
+        .y_out(y_bus[3]),
+        .b_buf_out(b_buf_bus[3]),
+        .start_mul(start_mul[1]),
+        .done_mul(done_mul[1]),
+        .a_mul_arg(a_mul_arg[1]),
+        .b_mul_arg(b_mul_arg[1]),
+        .c_mul_res(c_mul_res[1])
+    );
+
+    cbrt_minor_stage3 #(
+        .S_VAL(S_VAL)
+    ) u_mu3 (
+        .clk(clk),
+        .stall_in(stall_down[4]),
+        .stall_out(stall_bus[3]),
+        .valid_in(valid_bus[3]),
+        .x_in(x_bus[3]),
+        .y_in(y_bus[3]),
+        .b_buf_in(b_buf_bus[3]),
+        .valid_out(valid_bus[4]),
+        .x_out(x_bus[4]),
+        .y_out(y_bus[4]),
+        .b_buf_out(b_buf_bus[4]),
+        .start_sub(start_sub),
+        .done_sub(done_sub),
+        .x_sub_arg(x_sub_arg),
+        .b_sub_arg(b_sub_arg),
+        .x_sub_res(x_sub_res)
+    );
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модуль <<фасадной>> стадии кубического корня.}
 \label{lst:cbrt_stage}
 \begin{minted}{verilog}
-// ...
+module cubic_root_stage (
+    input wire clk,
+    input wire start,
+    output bit done,
+    input reg [15:0] x,
+    output reg [15:0] y,
+
+    output logic [0:5] start_sub,
+    input logic [0:5] done_sub,
+    output logic [0:5][15:0] x_sub_arg,
+    output logic [0:5][15:0] b_sub_arg,
+    input logic [0:5][15:0] x_sub_res,
+
+    output logic [0:11] start_mul,
+    input logic [0:11] done_mul,
+    output logic [0:11][15:0] a_mul_arg,
+    output logic [0:11][15:0] b_mul_arg,
+    input logic [0:11][31:0] c_mul_res,
+
+    input wire stall_in,
+    output wire stall_out
+);
+    bit stall_bus [0:6];
+    bit stall_down [0:6];
+    bit valid_bus [0:6];
+    reg [15:0] x_bus [0:6];
+    reg [15:0] y_bus [0:6];
+
+    assign valid_bus[0] = start;
+    assign x_bus[0] = x;
+    assign y_bus[0] = 16'b0;
+    assign done = valid_bus[6];
+    assign y = y_bus[6];
+    assign stall_out = stall_down[0];
+
+    always @* begin
+        stall_down[6] = stall_in;
+        stall_bus[6] = 1'b0;
+        for (int k = 5; k >= 0; k--) begin
+            stall_down[k] = stall_bus[k] | stall_down[k + 1];
+        end
+    end
+
+    genvar i;
+    generate
+        for (i = 0; i < 6; i++) begin : gen_major_stages_cbrt
+            localparam int CUR_S = 15 - 3 * i;
+
+            cbrt_major_stage #(
+                .S_VAL(CUR_S)
+            ) u_major (
+                .clk(clk),
+                .stall_in(stall_bus[i+1]),
+                .stall_out(stall_bus[i]),
+                .valid_in(valid_bus[i]),
+                .x_in(x_bus[i]),
+                .y_in(y_bus[i]),
+                .valid_out(valid_bus[i+1]),
+                .x_out(x_bus[i+1]),
+                .y_out(y_bus[i+1]),
+                .start_sub(start_sub[i]),
+                .done_sub(done_sub[i]),
+                .x_sub_arg(x_sub_arg[i]),
+                .b_sub_arg(b_sub_arg[i]),
+                .x_sub_res(x_sub_res[i]),
+                .start_mul({start_mul[2*i], start_mul[2*i+1]}),
+                .done_mul({done_mul[2*i], done_mul[2*i+1]}),
+                .a_mul_arg({a_mul_arg[2*i], a_mul_arg[2*i+1]}),
+                .b_mul_arg({b_mul_arg[2*i], b_mul_arg[2*i+1]}),
+                .c_mul_res({c_mul_res[2*i], c_mul_res[2*i+1]})
+            );
+        end
+    endgenerate
+endmodule
 \end{minted}
 \end{code}
 
@@ -283,7 +1318,188 @@
 \caption{Модуль кубического корня.}
 \label{lst:cbrt}
 \begin{minted}{verilog}
-// ...
+module cubic_root_pipelined (
+    input wire clk,
+    input wire start,
+    input wire reset,
+    output bit done,
+    input reg [15:0] x,
+    output reg [15:0] y,
+
+    output wire stall_out
+);
+    bit start_sub, done_sub;
+    bit start_mul, done_mul;
+
+    reg [15:0] a_sub, b_sub, c_sub;
+    reg [2:0] num_sub_qhead, num_sub_qtail;
+
+    reg [15:0] a_mul, b_mul;
+    reg [31:0] c_mul;
+    reg [3:0] num_mul_qhead, num_mul_qtail;
+
+    logic [0:5] stage_start_sub;
+    logic [0:5] sub_queued_bus, sub_queued_bus_next;
+    logic [0:5] done_sub_bus, done_sub_bus_next;
+    logic [0:5][15:0] sub_result_bus, sub_result_bus_next;
+    logic [0:5][15:0] stage_x_arg;
+    logic [0:5][15:0] stage_b_arg;
+    int sub_idx_out_next;
+
+    logic [0:11] stage_start_mul;
+    logic [0:11] mul_queued_bus, mul_queued_bus_next;
+    logic [0:11] done_mul_bus, done_mul_bus_next;
+    logic [0:11][31:0] mul_result_bus, mul_result_bus_next;
+    logic [0:11][15:0] stage_a_mul;
+    logic [0:11][15:0] stage_b_mul;
+    int mul_idx_out_next;
+
+    // enqueueing the arguments for summator
+    always @* begin
+        sub_queued_bus_next = sub_queued_bus;
+        sub_result_bus_next = sub_result_bus;
+        done_sub_bus_next = done_sub_bus;
+        sub_idx_out_next = -1;
+        num_sub_qhead = 3'b0;
+        start_sub = 1'b0;
+        a_sub = 16'b0;
+        b_sub = 16'b0;
+
+        for (int k = 0; k < 6; k++) begin
+            if (!sub_queued_bus[k] && stage_start_sub[k]) begin
+                sub_queued_bus_next[k] = 1'b1;
+                done_sub_bus_next[k] = 1'b0;
+            end
+            if (sub_queued_bus[k]) begin
+                sub_idx_out_next = k;
+            end
+        end
+        if (sub_idx_out_next != -1) begin
+            num_sub_qhead = sub_idx_out_next;
+            sub_queued_bus_next[num_sub_qhead] = 1'b0;
+            start_sub = 1'b1;
+            a_sub = stage_x_arg[num_sub_qhead];
+            b_sub = stage_b_arg[num_sub_qhead];
+        end
+
+        if (done_sub) begin
+            done_sub_bus_next[num_sub_qtail] = 1'b1;
+            sub_result_bus_next[num_sub_qtail] = c_sub;
+        end
+    end
+
+    // enqueueing the arguments for multiplier
+    always @* begin
+        mul_queued_bus_next = mul_queued_bus;
+        mul_result_bus_next = mul_result_bus;
+        done_mul_bus_next = done_mul_bus;
+        mul_idx_out_next = -1;
+        num_mul_qhead = 3'b0;
+        start_mul = 1'b0;
+        a_mul = 16'b0;
+        b_mul = 16'b0;
+
+        for (int k = 0; k < 12; k++) begin
+            if (!mul_queued_bus[k] && stage_start_mul[k]) begin
+                mul_queued_bus_next[k] = 1'b1;
+                done_mul_bus_next[k] = 1'b0;
+            end
+            if (mul_queued_bus[k]) begin
+                mul_idx_out_next = k;
+            end
+        end
+        if (mul_idx_out_next != -1) begin
+            num_mul_qhead = mul_idx_out_next;
+            mul_queued_bus_next[num_mul_qhead] = 1'b0;
+            start_mul = 1'b1;
+            a_mul = stage_a_mul[num_mul_qhead];
+            b_mul = stage_b_mul[num_mul_qhead];
+        end
+
+        if (done_mul) begin
+            done_mul_bus_next[num_mul_qtail] = 1'b1;
+            mul_result_bus_next[num_mul_qtail] = c_mul;
+        end
+    end
+
+    always @(posedge clk, posedge reset) begin
+        if (reset) begin
+            sub_queued_bus <= 6'b0;
+            done_sub_bus <= 6'b0;
+            sub_result_bus <= '{6{16'b0}};
+
+            mul_queued_bus <= 12'b0;
+            done_mul_bus <= 12'b0;
+            mul_result_bus <= '{12{32'b0}};
+        end else begin
+            sub_queued_bus <= sub_queued_bus_next;
+            done_sub_bus <= done_sub_bus_next;
+            sub_result_bus <= sub_result_bus_next;
+
+            mul_queued_bus <= mul_queued_bus_next;
+            done_mul_bus <= done_mul_bus_next;
+            mul_result_bus <= mul_result_bus_next;
+        end
+    end
+    
+    cubic_root_stage cbrt_instance(
+        .clk(clk),
+        .start(start),
+        .done(done),
+        .x(x), .y(y),
+        
+        .start_sub(stage_start_sub), .done_sub(done_sub_bus),
+        .x_sub_arg(stage_x_arg), .b_sub_arg(stage_b_arg),
+        .x_sub_res(sub_result_bus),
+        
+        .start_mul(stage_start_mul), .done_mul(done_mul_bus),
+        .a_mul_arg(stage_a_mul), .b_mul_arg(stage_b_mul),
+        .c_mul_res(mul_result_bus),
+
+        .stall_in(1'b0),
+        .stall_out(stall_out)
+    );
+
+    shift_registers_queue #(
+        .REG_WIDTH(3),
+        .Q_LENGTH(6)
+    ) num_sub_queue (
+        .clk(clk),
+        .reset(reset),
+        .insert(start_sub),
+        .request(done_sub),
+        .data_in(num_sub_qhead),
+        .data_out(num_sub_qtail)
+    );
+
+    shift_registers_queue #(
+        .REG_WIDTH(4),
+        .Q_LENGTH(12)
+    ) num_mul_queue (
+        .clk(clk),
+        .reset(reset),
+        .insert(start_mul),
+        .request(done_mul),
+        .data_in(num_mul_qhead),
+        .data_out(num_mul_qtail)
+    );
+
+    summator_pipelined sum_instance(
+        .clk(clk),
+        .start(start_sub),
+        .done(done_sub),
+        .a(a_sub), .b(b_sub),
+        .c(c_sub)
+    );
+    
+    multiplier_pipelined mul_instance(
+        .clk(clk),
+        .start(start_mul),
+        .done(done_mul),
+        .a(a_mul), .b(b_mul),
+        .c(c_mul)
+    );
+endmodule
 \end{minted}
 \end{code}
 
@@ -291,7 +1507,68 @@
 \caption{Модуль барьера суммирования.}
 \label{lst:sum_barrier}
 \begin{minted}{verilog}
-// ...
+module function_roots_wait_stage (
+    input wire clk,
+    input logic [0:1] valid_in,
+    input logic [0:1][15:0] args_in,
+    output bit ready,
+    output logic [0:1][15:0] args_out,
+
+    input wire done_sum,
+    output logic [0:1] stall_out
+);
+    typedef enum bit {
+        IDLE,
+        WAIT
+    } state_t;
+
+    state_t state, state_next;
+    logic [0:1][15:0] args_out_next;
+
+    always @* begin
+        state_next = state;
+        args_out_next = args_out;
+        stall_out = 2'b00;
+        ready = 1'b0;
+
+        case (state)
+            IDLE: begin
+                case (valid_in)
+                    2'b00: begin
+                        // do nothing
+                    end
+                    2'b01: begin
+                        stall_out = 2'b01;
+                    end
+                    2'b10: begin
+                        stall_out = 2'b10;
+                    end
+                    2'b11: begin
+                        stall_out = 2'b11;
+                        args_out_next = args_in;
+                        ready = 1'b1;
+                        state_next = WAIT;
+                    end
+                endcase
+            end
+
+            WAIT: begin
+                stall_out = 2'b11;
+                if (done_sum) begin
+                    stall_out = 2'b00;
+                    state_next = IDLE;
+                end
+            end
+
+            default: state_next = IDLE;
+        endcase
+    end
+
+    always @(posedge clk) begin
+        state <= state_next;
+        args_out <= args_out_next;
+    end
+endmodule
 \end{minted}
 \end{code}
 
@@ -299,7 +1576,222 @@
 \caption{Модуль результата функции.}
 \label{lst:function_result}
 \begin{minted}{verilog}
-// ...
+module function_result_pipelined (
+    input wire clk,
+    input wire start,
+    input wire reset,
+    output bit done,
+    input reg [15:0] a,
+    input reg [15:0] b,
+    output reg [15:0] c,
+
+    output wire stall_out
+);
+    bit start_sub, done_sub;
+    bit start_mul, done_mul;
+    bit done_sqrt, done_cbrt;
+    reg [15:0] res_sqrt, res_cbrt;
+    bit barrier_stall_sqrt, barrier_stall_cbrt;
+    bit stall_out_sqrt, stall_out_cbrt;
+
+    reg [15:0] a_sub, b_sub, c_sub;
+    reg [3:0] num_sub_qhead, num_sub_qtail;
+
+    reg [15:0] a_mul, b_mul;
+    reg [31:0] c_mul;
+    reg [3:0] num_mul_qhead, num_mul_qtail;
+
+    logic [0:14] stage_start_sub;
+    logic [0:14] sub_queued_bus, sub_queued_bus_next;
+    logic [0:14] done_sub_bus, done_sub_bus_next;
+    logic [0:14][15:0] sub_result_bus, sub_result_bus_next;
+    logic [0:14][15:0] stage_x_arg;
+    logic [0:14][15:0] stage_b_arg;
+    int sub_idx_out_next;
+
+    logic [0:11] stage_start_mul;
+    logic [0:11] mul_queued_bus, mul_queued_bus_next;
+    logic [0:11] done_mul_bus, done_mul_bus_next;
+    logic [0:11][31:0] mul_result_bus, mul_result_bus_next;
+    logic [0:11][15:0] stage_a_mul;
+    logic [0:11][15:0] stage_b_mul;
+    int mul_idx_out_next;
+
+    assign c = sub_result_bus[14];
+    assign done = done_sub_bus[14];
+    assign stall_out = stall_out_sqrt | stall_out_cbrt;
+
+    // enqueueing the arguments for summator
+    always @* begin
+        sub_queued_bus_next = sub_queued_bus;
+        sub_result_bus_next = sub_result_bus;
+        done_sub_bus_next = done_sub_bus;
+        sub_idx_out_next = -1;
+        num_sub_qhead = 4'b0;
+        start_sub = 1'b0;
+        a_sub = 16'b0;
+        b_sub = 16'b0;
+
+        for (int k = 0; k < 15; k++) begin
+            if (!sub_queued_bus[k] && stage_start_sub[k]) begin
+                sub_queued_bus_next[k] = 1'b1;
+                done_sub_bus_next[k] = 1'b0;
+            end
+            if (sub_queued_bus[k]) begin
+                sub_idx_out_next = k;
+            end
+        end
+        if (sub_idx_out_next != -1) begin
+            num_sub_qhead = 4'(sub_idx_out_next);
+            sub_queued_bus_next[num_sub_qhead] = 1'b0;
+            start_sub = 1'b1;
+            a_sub = stage_x_arg[num_sub_qhead];
+            b_sub = stage_b_arg[num_sub_qhead];
+        end
+
+        if (done_sub) begin
+            done_sub_bus_next[num_sub_qtail] = 1'b1;
+            sub_result_bus_next[num_sub_qtail] = c_sub;
+        end
+    end
+
+    // enqueueing the arguments for multiplier
+    always @* begin
+        mul_queued_bus_next = mul_queued_bus;
+        mul_result_bus_next = mul_result_bus;
+        done_mul_bus_next = done_mul_bus;
+        mul_idx_out_next = -1;
+        num_mul_qhead = 4'b0;
+        start_mul = 1'b0;
+        a_mul = 16'b0;
+        b_mul = 16'b0;
+
+        for (int k = 0; k < 12; k++) begin
+            if (!mul_queued_bus[k] && stage_start_mul[k]) begin
+                mul_queued_bus_next[k] = 1'b1;
+                done_mul_bus_next[k] = 1'b0;
+            end
+            if (mul_queued_bus[k]) begin
+                mul_idx_out_next = k;
+            end
+        end
+        if (mul_idx_out_next != -1) begin
+            num_mul_qhead = 4'(mul_idx_out_next);
+            mul_queued_bus_next[num_mul_qhead] = 1'b0;
+            start_mul = 1'b1;
+            a_mul = stage_a_mul[num_mul_qhead];
+            b_mul = stage_b_mul[num_mul_qhead];
+        end
+
+        if (done_mul) begin
+            done_mul_bus_next[num_mul_qtail] = 1'b1;
+            mul_result_bus_next[num_mul_qtail] = c_mul;
+        end
+    end
+
+    always @(posedge clk, posedge reset) begin
+        if (reset) begin
+            sub_queued_bus <= 15'b0;
+            done_sub_bus <= 15'b0;
+            sub_result_bus <= '{15{16'b0}};
+
+            mul_queued_bus <= 12'b0;
+            done_mul_bus <= 12'b0;
+            mul_result_bus <= '{12{32'b0}};
+        end else begin
+            sub_queued_bus <= sub_queued_bus_next;
+            done_sub_bus <= done_sub_bus_next;
+            sub_result_bus <= sub_result_bus_next;
+
+            mul_queued_bus <= mul_queued_bus_next;
+            done_mul_bus <= done_mul_bus_next;
+            mul_result_bus <= mul_result_bus_next;
+        end
+    end
+
+    square_root_stage sqrt_instance(
+        .clk(clk),
+        .start(start),
+        .done(done_sqrt),
+        .x(b), .y(res_sqrt),
+
+        .start_sub(stage_start_sub[0:7]), .done_sub(done_sub_bus[0:7]),
+        .x_sub_arg(stage_x_arg[0:7]), .b_sub_arg(stage_b_arg[0:7]),
+        .x_sub_res(sub_result_bus[0:7]),
+
+        .stall_in(barrier_stall_sqrt),
+        .stall_out(stall_out_sqrt)
+    );
+    
+    cubic_root_stage cbrt_instance(
+        .clk(clk),
+        .start(start),
+        .done(done_cbrt),
+        .x(a), .y(res_cbrt),
+        
+        .start_sub(stage_start_sub[8:13]), .done_sub(done_sub_bus[8:13]),
+        .x_sub_arg(stage_x_arg[8:13]), .b_sub_arg(stage_b_arg[8:13]),
+        .x_sub_res(sub_result_bus[8:13]),
+        
+        .start_mul(stage_start_mul), .done_mul(done_mul_bus),
+        .a_mul_arg(stage_a_mul), .b_mul_arg(stage_b_mul),
+        .c_mul_res(mul_result_bus),
+
+        .stall_in(barrier_stall_cbrt),
+        .stall_out(stall_out_cbrt)
+    );
+
+    function_roots_wait_stage wait_instance(
+        .clk(clk),
+        .valid_in({done_sqrt, done_cbrt}),
+        .args_in({res_sqrt, res_cbrt}),
+        .ready(stage_start_sub[14]),
+        .args_out({stage_x_arg[14], stage_b_arg[14]}),
+
+        .done_sum(done_sub),
+        .stall_out({barrier_stall_sqrt, barrier_stall_cbrt})
+    );
+
+    shift_registers_queue #(
+        .REG_WIDTH(4),
+        .Q_LENGTH(6)
+    ) num_sub_queue (
+        .clk(clk),
+        .reset(reset),
+        .insert(start_sub),
+        .request(done_sub),
+        .data_in(num_sub_qhead),
+        .data_out(num_sub_qtail)
+    );
+
+    shift_registers_queue #(
+        .REG_WIDTH(4),
+        .Q_LENGTH(12)
+    ) num_mul_queue (
+        .clk(clk),
+        .reset(reset),
+        .insert(start_mul),
+        .request(done_mul),
+        .data_in(num_mul_qhead),
+        .data_out(num_mul_qtail)
+    );
+
+    summator_pipelined sum_instance(
+        .clk(clk),
+        .start(start_sub),
+        .done(done_sub),
+        .a(a_sub), .b(b_sub),
+        .c(c_sub)
+    );
+    
+    multiplier_pipelined mul_instance(
+        .clk(clk),
+        .start(start_mul),
+        .done(done_mul),
+        .a(a_mul), .b(b_mul),
+        .c(c_mul)
+    );
+endmodule
 \end{minted}
 \end{code}
 
@@ -307,7 +1799,149 @@
 \caption{Модуль тестирования функции на плате.}
 \label{lst:function_test}
 \begin{minted}{verilog}
-// ...
+module main
+(
+    input wire clk,
+    input wire start, reset,
+    input reg[15:0] a, b,
+    output reg[16:0] c,
+    output reg[16:0] fictious_c,
+    output bit LED0,
+    output bit LED1,
+    output bit LED2,
+    output bit LED3,
+    output reg [7:0] seg_sel,
+    output reg [7:0] seg_data
+);
+    bit done_func, stall_out;
+    reg[16:0] c_next, c_func;
+    
+    always @* begin
+        c_next = c;
+        LED0 = 1'b0;
+        LED1 = 1'b0;
+        LED2 = 1'b0;
+        LED3 = 1'b0;
+
+        if (done_func) begin
+            c_next = c_func;
+        end
+
+        // ignore it (for pins assignment)
+        fictious_c = c;
+    end
+
+    always @(posedge clk) begin
+        c <= c_next;
+    end
+
+    function_result_pipelined func_instance(
+        .clk(clk),
+        .start(1'b1),
+        .reset(1'b0),
+        .done(done_func),
+        .a(~a), .b(~b), .c(c_func),
+        .stall_out(stall_out)
+    );
+    
+    seg_indicator inds(
+        .clk(clk),
+        .result(c),
+        .seg_sel(seg_sel),
+        .seg_data(seg_data)
+    );
+endmodule
+\end{minted}
+\end{code}
+
+\begin{code}
+\caption{Модули управления семисегментными индикаторами на плате.}
+\label{lst:7_segment_display}
+\begin{minted}{verilog}
+module seg_indicator
+(
+    input wire clk,
+    input reg [15:0] result,
+    output reg [7:0] seg_sel,
+    output reg [7:0] seg_data
+);
+    typedef enum bit [3:0] {
+        HIGH_DIGIT,
+        MID_DIGIT,
+        LOW_DIGIT
+    } state_t;
+    
+    state_t state, state_next;
+    reg [3:0] current_digit;
+    reg [15:0] div_counter = 0;
+    wire mux_clk;
+    
+    assign mux_clk = div_counter[13];
+    
+    always @(posedge clk) begin
+        div_counter <= div_counter + 16'd1;
+    end
+    
+    always @(posedge mux_clk) begin
+        state <= state_next;
+    end
+    
+    always @* begin
+        seg_sel = 8'b11111111;
+        state_next = state;
+        
+        case (state)
+            LOW_DIGIT: begin
+                seg_sel = 8'b11111110;
+                current_digit = 4'(result % 16'd10);
+                state_next = MID_DIGIT;
+            end
+            
+            MID_DIGIT: begin
+                seg_sel = 8'b11111101;
+                current_digit = 4'((result / 16'd10) % 16'd10);
+                state_next = HIGH_DIGIT;
+            end
+            
+            HIGH_DIGIT: begin
+                seg_sel = 8'b11111011;
+                current_digit = 4'((result / 16'd100) % 16'd10);
+                state_next = LOW_DIGIT;
+            end
+            
+            default: begin
+                state_next = LOW_DIGIT;
+            end
+        endcase
+    end
+    
+    decode_digit decoder(
+        .digit(current_digit),
+        .seg_data(seg_data)
+    );
+endmodule
+
+module decode_digit
+(
+    input reg [3:0] digit,
+    output reg [7:0] seg_data
+);
+    always @* begin
+        case (digit)
+            4'd0: seg_data = 8'b1100_0000;
+            4'd1: seg_data = 8'b1111_1001;
+            4'd2: seg_data = 8'b1010_0100;
+            4'd3: seg_data = 8'b1011_0000;
+            4'd4: seg_data = 8'b1001_1001;
+            4'd5: seg_data = 8'b1001_0010;
+            4'd6: seg_data = 8'b1000_0010;
+            4'd7: seg_data = 8'b1111_1000;
+            4'd8: seg_data = 8'b1000_0000;
+            4'd9: seg_data = 8'b1001_0000;
+            default: seg_data = 8'b11111111;
+        endcase
+    end
+endmodule
 \end{minted}
 \end{code}
 
@@ -319,7 +1953,53 @@
 \caption{Тестовое окружение модуля сумматора.}
 \label{lst:testbench_adder}
 \begin{minted}{verilog}
-// ...
+module sum_module_testbench;
+    bit clk, start, done;
+    reg [15:0] a, b, c;
+    reg [15:0] idx, idx_done;
+    
+    reg [15:0] test_data [3][10] = '{
+        '{16'd2, 16'd0, 16'd8, 16'd0, 16'd65534, 16'd0, 16'd1, 16'd2346, 16'd32767, 16'd32768},
+        '{16'd2, 16'd6, 16'd9, 16'd0, 16'd1, 16'd65535, 16'd0, 16'd8793, 16'd100, 16'd65436},
+        '{16'd4, 16'd6, 16'd17, 16'd0, 16'd65535, 16'd65535, 16'd1, 16'd11139, 16'd32867, 16'd32668}
+    };
+    
+    initial begin
+        idx = 0;
+        start = 0;
+        idx_done = 0;
+    end
+    
+    always #10 clk = ~clk;
+
+    always @(posedge clk) begin
+        if (idx < 10) begin
+            idx += 1;
+        end
+        if (done) begin
+            $display("[sum_module_testbench] sum of %0d and %0d is %0d, actual %0d", test_data[0][idx_done], test_data[1][idx_done], c, test_data[2][idx_done]);
+            idx_done += 1;
+        end
+    end
+
+    always @(idx) begin
+        if (idx < 10) begin
+            start = 1;
+            a = test_data[0][idx];
+            b = test_data[1][idx];
+        end else begin
+            start = 0;
+        end
+    end
+
+    summator_pipelined sum_instance(
+        .clk(clk),
+        .start(start),
+        .done(done),
+        .a(a), .b(b),
+        .c(c)
+    );
+endmodule
 \end{minted}
 \end{code}
 
@@ -327,7 +2007,55 @@
 \caption{Тестовое окружение модуля умножителя.}
 \label{lst:testbench_multiplier}
 \begin{minted}{verilog}
-// ...
+module multiply_module_testbench;
+    bit clk, start, done;
+    reg [15:0] a, b;
+    reg [15:0] idx, idx_done;
+    reg [31:0] c;
+    
+    reg [15:0] test_args [2][10] = '{
+        '{16'd2, 16'd0, 16'd8, 16'd65535, 16'd1, 16'd10, 16'd255, 16'd32768, 16'd1234, 16'd65535},
+        '{16'd2, 16'd6, 16'd9, 16'd65535, 16'd1, 16'd100, 16'd256, 16'd2, 16'd5678, 16'd1}
+    };
+    
+    reg [31:0] test_outs [10] = '{32'd4, 32'd0, 32'd72, 32'd4294836225, 32'd1, 32'd1000, 32'd65280, 32'd65536, 32'd7006652, 32'd65535};
+    
+    initial begin
+        idx = 0;
+        start = 0;
+        idx_done = 0;
+    end
+    
+    always #10 clk = ~clk;
+
+    always @(posedge clk) begin
+        if (idx < 10) begin
+            idx += 1;
+        end
+        if (done) begin
+            $display("[multiply_module_testbench] multiply of %0d and %0d is %0d, actual %0d", test_args[0][idx_done], test_args[1][idx_done], c, test_outs[idx_done]);
+            idx_done += 1;
+        end
+    end
+
+    always @(idx) begin
+        if (idx < 10) begin
+            start = 1;
+            a = test_args[0][idx];
+            b = test_args[1][idx];
+        end else begin
+            start = 0;
+        end
+    end
+    
+    multiplier_pipelined mul_instance(
+        .clk(clk),
+        .start(start),
+        .done(done),
+        .a(a), .b(b),
+        .c(c)
+    );
+endmodule
 \end{minted}
 \end{code}
 
@@ -335,7 +2063,58 @@
 \caption{Тестовое окружение модуля квадратного корня.}
 \label{lst:testbench_sqrt}
 \begin{minted}{verilog}
-// ...
+module sqrt_module_testbench;
+    bit clk, start, done, reset, stall_out;
+    reg [15:0] x, y;
+
+    reg [15:0] idx, idx_done;
+    
+    reg [15:0] test_data [2][10] = '{
+        '{16'd0, 16'd1, 16'd2, 16'd3, 16'd4, 16'd9, 16'd15, 16'd16, 16'd25, 16'd65535},
+        '{16'd0, 16'd1, 16'd1, 16'd1, 16'd2, 16'd3, 16'd3, 16'd4, 16'd5, 16'd255}
+    };
+    
+    initial begin
+        reset = 1;
+        #3
+        reset = 0;
+        idx = 0;
+        start = 0;
+        idx_done = 0;
+    end
+    
+    always #10 clk = ~clk;
+    
+    always @(posedge clk) begin
+        if (!stall_out && idx < 10) begin
+            idx += 1;
+        end
+    end
+
+    always @(idx) begin
+        start = 0;
+        x = 16'd0;
+        if (!stall_out && idx < 10) begin
+            start = 1;
+            x = test_data[0][idx];
+        end
+    end
+    
+    always @(posedge done) begin
+        $display("[sqrt_module_testbench] sqrt of %0d is %0d, actual %0d", test_data[0][idx_done], y, test_data[1][idx_done]);
+        idx_done += 1;
+    end
+
+    square_root_pipelined sqrt_instance (
+        .clk(clk),
+        .start(start),
+        .reset(reset),
+        .done(done),
+        .x(x),
+        .y(y),
+        .stall_out(stall_out)
+    );
+endmodule
 \end{minted}
 \end{code}
 
@@ -343,7 +2122,58 @@
 \caption{Тестовое окружение модуля кубического корня.}
 \label{lst:testbench_cbrt}
 \begin{minted}{verilog}
-// ...
+module cbrt_module_testbench;
+    bit clk, start, done, reset, stall_out;
+    reg [15:0] x, y;
+
+    reg [15:0] idx, idx_done;
+    
+    reg [15:0] test_data [2][10] = '{
+        '{16'd8, 16'd343, 16'd125, 16'd27, 16'd68, 16'd1, 16'd65535, 16'd512, 16'd1000, 16'd1728},
+        '{16'd2, 16'd7, 16'd5, 16'd3, 16'd4, 16'd1, 16'd40, 16'd8, 16'd10, 16'd12}
+    };
+    
+    initial begin
+        reset = 1;
+        #3
+        reset = 0;
+        idx = 0;
+        start = 0;
+        idx_done = 0;
+    end
+    
+    always #10 clk = ~clk;
+
+    always @(posedge clk) begin
+        if (!stall_out && idx < 10) begin
+            idx += 1;
+        end
+    end
+
+    always @(idx) begin
+        start = 0;
+        x = 16'd0;
+        if (!stall_out && idx < 10) begin
+            start = 1;
+            x = test_data[0][idx];
+        end
+    end
+    
+    always @(posedge done) begin
+        $display("[cbrt_module_testbench] cbrt of %0d is %0d, actual %0d", test_data[0][idx_done], y, test_data[1][idx_done]);
+        idx_done += 1;
+    end
+
+    cubic_root_pipelined cbrt_instance (
+        .clk(clk),
+        .start(start),
+        .reset(reset),
+        .done(done),
+        .x(x),
+        .y(y),
+        .stall_out(stall_out)
+    );
+endmodule
 \end{minted}
 \end{code}
 
@@ -351,7 +2181,117 @@
 \caption{Тестовое окружение модуля результата функции.}
 \label{lst:testbench_function}
 \begin{minted}{verilog}
-// ...
+module function_result_testbench;
+
+    bit clk, start, done, reset, stall_out;
+    reg [4:0] idx_in, idx_in_next;
+    reg [4:0] idx_out;
+    reg [15:0] a, b, c;
+
+    int cycle_count = 0;
+    int start_cycle [0:9];
+    int previous_start_cycle;
+    bit have_previous_start = 0;
+
+    reg [15:0] test_data [3][10] = '{
+        '{16'd8, 16'd512, 16'd0, 16'd65535, 16'd65535,
+          16'd27, 16'd1, 16'd1000, 16'd2, 16'd65535},
+        '{16'd4, 16'd49, 16'd1, 16'd65535, 16'd0,
+          16'd16, 16'd0, 16'd10000, 16'd2, 16'd1},
+        '{16'd4, 16'd15, 16'd1, 16'd295, 16'd40,
+          16'd7, 16'd1, 16'd110, 16'd2, 16'd41}
+    };
+
+    initial begin
+        clk = 0;
+        reset = 1;
+        #3 reset = 0;
+    end
+
+    always #5 clk = ~clk;
+
+    always @* begin
+        idx_in_next = idx_in;
+        start = 0;
+        a = 16'b0;
+        b = 16'b0;
+
+        if (!reset && !stall_out && idx_in < 10) begin
+            idx_in_next = idx_in + 1;
+            start = 1;
+            a = test_data[0][idx_in];
+            b = test_data[1][idx_in];
+        end
+    end
+
+    always @(negedge clk or posedge reset) begin
+        if (reset)
+            cycle_count <= 0;
+        else
+            cycle_count <= cycle_count + 1;
+    end
+
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            idx_in <= 0;
+            previous_start_cycle <= 0;
+            have_previous_start <= 0;
+        end else begin
+            idx_in <= idx_in_next;
+
+            if (start && !stall_out) begin
+                start_cycle[idx_in] <= cycle_count;
+
+                if (have_previous_start) begin
+                    $display(
+                        "[function_module_testbench] #%0d: II = %0d cycles",
+                        idx_in,
+                        cycle_count - previous_start_cycle
+                    );
+                end
+
+                previous_start_cycle <= cycle_count;
+                have_previous_start <= 1;
+            end
+        end
+    end
+
+    always @(posedge done or posedge reset) begin
+        if (reset) begin
+            idx_out <= 0;
+        end else begin
+            if (idx_out < 10) begin
+
+                $display(
+                    "[function_module_testbench] #%0d: expected %0d, actual %0d",
+                    idx_out,
+                    test_data[2][idx_out],
+                    c
+                );
+
+                $display(
+                    "[function_module_testbench] #%0d: latency = %0d cycles",
+                    idx_out,
+                    cycle_count - start_cycle[idx_out]
+                );
+
+                idx_out <= idx_out + 1;
+            end
+        end
+    end
+
+    function_result_pipelined test_function (
+        .clk(clk),
+        .start(start),
+        .reset(reset),
+        .done(done),
+        .a(a),
+        .b(b),
+        .c(c),
+        .stall_out(stall_out)
+    );
+
+endmodule
 \end{minted}
 \end{code}
 
@@ -363,7 +2303,16 @@
 \caption{Вывод тестового модуля сумматора.}
 \label{lst:testbench_adder_result}
 \begin{minted}{text}
-// ...
+[sum_module_testbench] sum of 2 and 2 is 4, actual 4
+[sum_module_testbench] sum of 0 and 6 is 6, actual 6
+[sum_module_testbench] sum of 8 and 9 is 17, actual 17
+[sum_module_testbench] sum of 0 and 0 is 0, actual 0
+[sum_module_testbench] sum of 65534 and 1 is 65535, actual 65535
+[sum_module_testbench] sum of 0 and 65535 is 65535, actual 65535
+[sum_module_testbench] sum of 1 and 0 is 1, actual 1
+[sum_module_testbench] sum of 2346 and 8793 is 11139, actual 11139
+[sum_module_testbench] sum of 32767 and 100 is 32867, actual 32867
+[sum_module_testbench] sum of 32768 and 65436 is 32668, actual 32668
 \end{minted}
 \end{code}
 
@@ -371,7 +2320,16 @@
 \caption{Вывод тестового модуля умножителя.}
 \label{lst:testbench_multiplier_result}
 \begin{minted}{text}
-// ...
+[multiply_module_testbench] multiply of 2 and 2 is 4, actual 4
+[multiply_module_testbench] multiply of 0 and 6 is 0, actual 0
+[multiply_module_testbench] multiply of 8 and 9 is 72, actual 72
+[multiply_module_testbench] multiply of 65535 and 65535 is 4294836225, actual 4294836225
+[multiply_module_testbench] multiply of 1 and 1 is 1, actual 1
+[multiply_module_testbench] multiply of 10 and 100 is 1000, actual 1000
+[multiply_module_testbench] multiply of 255 and 256 is 65280, actual 65280
+[multiply_module_testbench] multiply of 32768 and 2 is 65536, actual 65536
+[multiply_module_testbench] multiply of 1234 and 5678 is 7006652, actual 7006652
+[multiply_module_testbench] multiply of 65535 and 1 is 65535, actual 65535
 \end{minted}
 \end{code}
 
@@ -379,7 +2337,16 @@
 \caption{Вывод тестового модуля квадратного корня.}
 \label{lst:testbench_sqrt_result}
 \begin{minted}{text}
-// ...
+[sqrt_module_testbench] sqrt of 0 is 0, actual 0
+[sqrt_module_testbench] sqrt of 1 is 1, actual 1
+[sqrt_module_testbench] sqrt of 2 is 1, actual 1
+[sqrt_module_testbench] sqrt of 3 is 1, actual 1
+[sqrt_module_testbench] sqrt of 4 is 2, actual 2
+[sqrt_module_testbench] sqrt of 9 is 3, actual 3
+[sqrt_module_testbench] sqrt of 15 is 3, actual 3
+[sqrt_module_testbench] sqrt of 16 is 4, actual 4
+[sqrt_module_testbench] sqrt of 25 is 5, actual 5
+[sqrt_module_testbench] sqrt of 65535 is 255, actual 255
 \end{minted}
 \end{code}
 
@@ -387,7 +2354,16 @@
 \caption{Вывод тестового модуля кубического корня.}
 \label{lst:testbench_cbrt_result}
 \begin{minted}{text}
-// ...
+[cbrt_module_testbench] cbrt of 8 is 2, actual 2
+[cbrt_module_testbench] cbrt of 343 is 7, actual 7
+[cbrt_module_testbench] cbrt of 125 is 5, actual 5
+[cbrt_module_testbench] cbrt of 27 is 3, actual 3
+[cbrt_module_testbench] cbrt of 68 is 4, actual 4
+[cbrt_module_testbench] cbrt of 1 is 1, actual 1
+[cbrt_module_testbench] cbrt of 65535 is 40, actual 40
+[cbrt_module_testbench] cbrt of 512 is 8, actual 8
+[cbrt_module_testbench] cbrt of 1000 is 10, actual 10
+[cbrt_module_testbench] cbrt of 1728 is 12, actual 12
 \end{minted}
 \end{code}
 
@@ -395,6 +2371,34 @@
 \caption{Вывод тестового модуля результата функции.}
 \label{lst:testbench_function_result}
 \begin{minted}{text}
-// ...
+[function_module_testbench] #1: II = 245 cycles
+[function_module_testbench] #0: expected 4, actual 4
+[function_module_testbench] #0: latency = 245 cycles
+[function_module_testbench] #2: II = 19 cycles
+[function_module_testbench] #1: expected 15, actual 15
+[function_module_testbench] #1: latency = 245 cycles
+[function_module_testbench] #3: II = 241 cycles
+[function_module_testbench] #2: expected 1, actual 1
+[function_module_testbench] #2: latency = 364 cycles
+[function_module_testbench] #4: II = 157 cycles
+[function_module_testbench] #3: expected 295, actual 295
+[function_module_testbench] #3: latency = 324 cycles
+[function_module_testbench] #5: II = 348 cycles
+[function_module_testbench] #4: expected 40, actual 40
+[function_module_testbench] #4: latency = 348 cycles
+[function_module_testbench] #6: II = 248 cycles
+[function_module_testbench] #5: expected 7, actual 7
+[function_module_testbench] #5: latency = 248 cycles
+[function_module_testbench] #7: II = 245 cycles
+[function_module_testbench] #6: expected 1, actual 1
+[function_module_testbench] #6: latency = 245 cycles
+[function_module_testbench] #8: II = 248 cycles
+[function_module_testbench] #7: expected 110, actual 110
+[function_module_testbench] #7: latency = 248 cycles
+[function_module_testbench] #9: II = 245 cycles
+[function_module_testbench] #8: expected 2, actual 2
+[function_module_testbench] #8: latency = 245 cycles
+[function_module_testbench] #9: expected 41, actual 41
+[function_module_testbench] #9: latency = 248 cycles
 \end{minted}
 \end{code}
