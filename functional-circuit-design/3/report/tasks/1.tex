@@ -1,0 +1,849 @@
+\subsection{Конвейерные арифметические модули}
+
+\subsubsection{Модуль сумматора}
+
+Логика модуля сумматора довольно простая и способна выполнять операцию сложения двух 16-битных чисел за один такт. На рисунке \ref{fig:pipelined_summator} представлена структурная схема конвейерной реализации модуля сумматора.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[io] (in) {\textbf{Inputs}\\ \texttt{a[15:0]}\\ \texttt{b[15:0]}\\ \texttt{start}};
+
+\node[stage, right=0.65cm of in] (s0) {
+    \textbf{Stage 0}\\[2pt]
+    \scriptsize Sum inputs
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\draw[->, thick] (in) -- (s0);
+\draw[->, thick] (s0) -- (r0);
+
+\node[io, right=0.65cm of r0] (out) {
+    \textbf{Outputs}\\
+    \texttt{c[15:0]}\\
+    \texttt{done}
+};
+
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (out);
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации модуля сумматора.}
+\label{fig:pipelined_summator}
+\end{figure}
+
+Интерфейс модуля сумматора имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{a} --- первый операнд сложения;
+        \item \texttt{b} --- второй операнд сложения;
+        \item \texttt{start} --- сигнал начала сложения;
+        \item \texttt{clk} --- тактовый сигнал;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{c} --- результат сложения;
+        \item \texttt{done} --- сигнал завершения сложения.
+    \end{itemize}
+\end{itemize}
+
+Код модуля сумматора представлен в листинге \ref{lst:adder} приложения \ref{app:listings}.
+
+\subsubsection{Модуль умножения}
+
+В рамках лабораторной работы модуль умножения был реализован в виде 16-стадийного конвейера, каждая стадия которого выполняет условное сложение сдвинутого операнда \texttt{a} в зависимости от значения соответствующего бита операнда \texttt{b}. За основу была взята блок-схема алгоритма умножения, представленная на рисунке \ref{fig:multiply_algorithm} приложения \ref{app:algorithms}.
+
+На рисунке \ref{fig:pipelined_multiplier} представлена структурная схема 16-стадийной конвейерной реализации модуля умножения.  
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[io] (in) {\textbf{Inputs}\\ \texttt{a[15:0]}\\ \texttt{b[15:0]}\\ \texttt{start}};
+
+\node[stage, right=0.65cm of in] (s0) {
+    \textbf{Stage 0}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[0]}
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{Stage 1}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[1]}
+};
+\node[reg, right=0.22cm of s1] (r1) {\rotatebox{90}{\scriptsize\textbf{Reg 1}}};
+
+\node[right=0.45cm of r1, font=\bfseries\large] (dots1) {$\cdots$};
+
+\node[stage, right=0.45cm of dots1] (s7) {
+    \textbf{Stage 7}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[7]}
+};
+\node[reg, right=0.22cm of s7] (r7) {\rotatebox{90}{\scriptsize\textbf{Reg 7}}};
+
+\draw[->, thick] (in) -- (s0);
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+\draw[->, thick] (s1) -- (r1);
+\draw[->, thick] (r1) -- (dots1);
+\draw[->, thick] (dots1) -- (s7);
+\draw[->, thick] (s7) -- (r7);
+
+\node[stage, below=1.6cm of s0] (s8) {
+    \textbf{Stage 8}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[8]}
+};
+\node[reg, right=0.22cm of s8] (r8) {\rotatebox{90}{\scriptsize\textbf{Reg 8}}};
+
+\node[right=0.45cm of r8, font=\bfseries\large] (dots2) {$\cdots$};
+
+\node[stage, right=0.45cm of dots2] (s16) {
+    \textbf{Stage 15}\\[2pt]
+    \scriptsize Conditional add\\
+    \scriptsize for \texttt{b[15]}
+};
+\node[reg, right=0.22cm of s16] (r16) {\rotatebox{90}{\scriptsize\textbf{Reg 15}}};
+
+\node[io, right=0.65cm of r16] (out) {
+    \textbf{Outputs}\\
+    \texttt{c[31:0]}\\
+    \texttt{done}
+};
+
+\draw[->, thick] (s8) -- (r8);
+\draw[->, thick] (r8) -- (dots2);
+\draw[->, thick] (dots2) -- (s16);
+\draw[->, thick] (s16) -- (r16);
+\draw[->, thick] (r16) -- (out);
+
+\draw[->, thick] (r7.east) -- ++(0.45,0) |- ([xshift=-0.35cm, yshift=.8cm]s8.north west) |- (s8.west);
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации модуля умножения.}
+\label{fig:pipelined_multiplier}
+\end{figure}
+
+Интерфейс модуля умножения имеет следующий вид:
+\begin{itemize}
+\end{itemize}
+
+Интерфейс стадии умножения имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{a} --- первый операнд умножения;
+        \item \texttt{b} --- второй операнд умножения;
+        \item \texttt{start} --- сигнал начала умножения;
+        \item \texttt{clk} --- тактовый сигнал;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{part\_res} --- промежуточный результат умножения;
+        \item \texttt{valid} --- сигнал валидности данных.
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{width} --- ширина операндов.
+    \end{itemize}
+\end{itemize}
+
+Регистры между всеми стадиями хранят следующую информацию:
+\begin{itemize}
+    \item входные операнды \texttt{a} и \texttt{b};
+    \item промежуточный результат \texttt{part\_res\_i}, где $i$ --- номер стадии;
+    \item флаг валидности данных \texttt{valid}.
+\end{itemize}
+
+Код стадии умножения представлен в листинге \ref{lst:multiplier_stage}, а код модуля умножения, который использует эти стадии, --- в листинге \ref{lst:multiplier} приложения \ref{app:listings}.
+
+\subsubsection{Модуль аппаратной очереди}
+
+Для реализации механизмов синхронизации доступа к разделяемым ресурсам, которыми являются описанные ранее модули сумматора и умножения, возникла необходимость в реализации дополнительного модуля, в который будут поступать запросы на доступ к этим ресурсам и который будет их обрабатывать в порядке очереди. Собственно, для этой цели и был реализован модуль аппаратной очереди.
+
+Модуль имеет следующий интерфейс:
+\begin{itemize}
+    \item входные сигналы:
+    \begin{itemize}
+        \item \texttt{request} --- запрос на доступ к ресурсу;
+        \item \texttt{insert} --- сигнал вставки нового запроса в очередь;
+        \item \texttt{data\_in} --- данные для вставки в очередь;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{rst} --- сигнал сброса.
+    \end{itemize}
+    \item выходной сигнал:
+    \begin{itemize}
+        \item \texttt{data\_out} --- данные для извлечения из очереди.
+    \end{itemize}
+\end{itemize}
+
+Состояние модуля полностью определяется парой сигналов \texttt{request} и \texttt{insert}. Для наглядности на рисунках \ref{fig:queue_timing_01}, \ref{fig:queue_timing_10} и \ref{fig:queue_timing_11} приведены временные диаграммы для комбинаций этих сигналов.
+
+\begin{figure}[h]
+\centering
+\caption{Временная диаграмма работы модуля аппаратной очереди при \texttt{request = 0} и \texttt{insert = 1}.}
+\label{fig:queue_timing_01}
+\includegraphics[width=0.8\textwidth]{resources/queue_request0_insert1.pdf}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\caption{Временная диаграмма работы модуля аппаратной очереди при \texttt{request = 1} и \texttt{insert = 0}.}
+\label{fig:queue_timing_10}
+\includegraphics[width=0.8\textwidth]{resources/queue_request1_insert0.pdf}
+\end{figure}
+
+\begin{figure}
+\centering
+\caption{Временная диаграмма работы модуля аппаратной очереди при \texttt{request = 1} и \texttt{insert = 1}.}
+\label{fig:queue_timing_11}
+\includegraphics[width=0.8\textwidth]{resources/queue_request1_insert1.pdf}
+\end{figure}
+
+Код модуля аппаратной очереди представлен в листинге \ref{lst:queue} приложения \ref{app:listings}.
+
+\subsubsection{Модуль квадратного корня}
+\label{sec:sqrt_module}
+
+Модуль вычисления квадратного корня берёт за основу алгоритм, который описан блок-схемой на рисунке \ref{fig:sqrt_algorithm} приложения \ref{app:algorithms}.
+
+На рисунке \ref{fig:major_pipelined_sqrt} представлена структурная схема конвейерной реализации модуля вычисления квадратного корня. Она состоит из 8 мажорных стадий, каждая из которых сама является конвейером из двух стадий, как показано на рисунке \ref{fig:minor_pipelined_sqrt}. 
+
+\begin{figure}
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[io] (in) {\textbf{Inputs}\\ \texttt{x[15:0]}\\ \texttt{start}};
+
+\node[stage, right=0.65cm of in] (s0) {
+    \textbf{M-Stage 0}\\[2pt]
+    \scriptsize Step for $m = 2^{14}$
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{M-Stage 1}\\[2pt]
+    \scriptsize Step for $m = 2^{12}$
+};
+\node[reg, right=0.22cm of s1] (r1) {\rotatebox{90}{\scriptsize\textbf{Reg 1}}};
+
+\node[right=0.45cm of r1, font=\bfseries\large] (dots1) {$\cdots$};
+
+\node[stage, right=0.45cm of dots1] (s4) {
+    \textbf{M-Stage 4}\\[2pt]
+    \scriptsize Step for $m = 2^{6}$
+};
+\node[reg, right=0.22cm of s4] (r4) {\rotatebox{90}{\scriptsize\textbf{Reg 4}}};
+
+\draw[->, thick] (in) -- (s0);
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+\draw[->, thick] (s1) -- (r1);
+\draw[->, thick] (r1) -- (dots1);
+\draw[->, thick] (dots1) -- (s4);
+\draw[->, thick] (s4) -- (r4);
+
+\node[stage, below=1.6cm of s0] (s5) {
+    \textbf{M-Stage 5}\\[2pt]
+    \scriptsize Step for $m = 2^{4}$
+};
+\node[reg, right=0.22cm of s5] (r5) {\rotatebox{90}{\scriptsize\textbf{Reg 5}}};
+
+\node[right=0.45cm of r5, font=\bfseries\large] (dots2) {$\cdots$};
+
+\node[stage, right=0.45cm of dots2] (s8) {
+    \textbf{M-Stage 7}\\[2pt]
+    \scriptsize Step for $m = 2^{0}$
+};
+\node[reg, right=0.22cm of s8] (r8) {\rotatebox{90}{\scriptsize\textbf{Reg 7}}};
+
+\node[io, right=0.65cm of r8] (out) {
+    \textbf{Outputs}\\
+    \texttt{y[15:0]}\\
+    \texttt{done}
+};
+
+\draw[->, thick] (s5) -- (r5);
+\draw[->, thick] (r5) -- (dots2);
+\draw[->, thick] (dots2) -- (s8);
+\draw[->, thick] (s8) -- (r8);
+\draw[->, thick] (r8) -- (out);
+
+\draw[->, thick] (r4.east) -- ++(0.45,0) |- ([xshift=-0.35cm, yshift=.8cm]s5.north west) |- (s5.west);
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации мажорных стадий вычисления квадратного корня.}
+\label{fig:major_pipelined_sqrt}
+\end{figure}
+
+\begin{figure}
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[stage] (s0) {
+    \textbf{$\mu$-Stage 0}\\[2pt]
+    \scriptsize Shift y
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{$\mu$-Stage 1}\\[2pt]
+    \scriptsize Conditional sub\\
+    \scriptsize of b with stall
+};
+
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+
+\node[
+    draw=black!80,
+    rounded corners=5pt,
+    thick,
+    dashed,
+    inner sep=0.32cm,
+    fit=(s0) (r0) (s1)
+] (mstage) {};
+
+\node[
+    above=-0.16cm of mstage.north,
+    fill=white,
+    inner xsep=5pt,
+    inner ysep=1pt,
+    font=\sffamily\small\bfseries
+] {M-Stage i};
+
+\draw[->, thick] ([xshift=-0.65cm]mstage.west) node[left, lbl] {In} -- (mstage.west);
+\draw[->, thick] (mstage.east) -- ([xshift=0.65cm]mstage.east) node[right, lbl] {Out};
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации одной мажорной стадии вычисления квадратного корня.}
+\label{fig:minor_pipelined_sqrt}
+\end{figure}
+
+Интерфейс минорной стадии 0 имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки входных данных;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки выходных данных.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс минорной стадии 1 имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки входных данных;
+        \item \texttt{done\_sub} --- сигнал готовности результата вычитания;
+        \item \texttt{x\_sub\_res} --- результат вычитания;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки выходных данных;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для вычитания;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для вычитания;
+        \item \texttt{start\_sub} --- сигнал начала вычитания;
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{M\_MASK} --- битовая маска, которая применяется к входным данным при определённом состоянии.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс мажорной стадии имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки входных данных;
+        \item \texttt{done\_sub} --- сигнал готовности результата вычитания;
+        \item \texttt{x\_sub\_res} --- результат вычитания;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки выходных данных;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для вычитания;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для вычитания;
+        \item \texttt{start\_sub} --- сигнал начала вычитания;
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{M\_MASK} --- битовая маска, которая передаётся минорной стадии 1.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс <<фасадной>> стадии имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x} --- входной операнд;
+        \item \texttt{start} --- сигнал начала вычисления;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки входных данных;
+        \item \texttt{done\_sub} --- сигнал готовности результата вычитания;
+        \item \texttt{x\_sub\_res} --- результат вычитания;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{y} --- результат применения корневой функции;
+        \item \texttt{done} --- сигнал готовности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки выходных данных;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для вычитания;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для вычитания;
+        \item \texttt{start\_sub} --- сигнал начала вычитания.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс модуля квадратного корня имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x} --- входной операнд;
+        \item \texttt{start} --- сигнал начала вычисления;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{reset} --- сигнал сброса;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{y} --- результат применения корневой функции;
+        \item \texttt{done} --- сигнал готовности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий.
+    \end{itemize}
+\end{itemize}
+
+Каждая мажорная стадия может обратиться к разделяемому ресурсу, которым является модуль сумматора, для выполнения вычитания. Поскольку в один такт может быть обработан только один запрос, то для синхронизации доступа к этому ресурсу используется \textit{модуль аппаратной очереди} в совокупности с \textit{регистрами отложенной записи}:
+\begin{itemize}
+    \item каждая стадия имеет свой регистр отложенной записи (подачи) аргументов для модуля сумматора;
+    \item чтобы отличать, какая стадия подала запрос на вычитание, каждая стадия при записи аргументов в регистр отложенной записи также записывает в аппаратную очередь свой \textbf{номер (идентификатор)};
+    \item пока в регистрах отложенной записи есть данные, в том числе отложенные сигналы начала вычитания, они будут подаваться на вход модуля сумматора каждый такт;
+    \item диспетчеризация запросов на вычитание в модуль сумматора определяется жёсткой логикой --- в порядке убывания идентификаторов стадий;
+    \item идентификатор стадии, которая подала запрос, оказывается в аппаратной очереди, и когда модуль сумматора завершает вычитание, то идентификатор снимается с аппаратной очереди, а стадия, которой принадлежит этот идентификатор, получает сигнал завершения вычитания;
+    \item стадия, которая получила сигнал завершения вычитания, записывает результат вычитания в регистр отложенной записи, поскольку сама в этот момент может быть приостановлена \textit{(например, если стадия с б\'ольшим идентификатором подала запрос на вычитание и находится в очереди ожидания)}.
+\end{itemize}
+
+Как было упомянуто, в связи с <<борьбой>> за разделяемый ресурс, каждая стадия может быть приостановлена. Для этого в каждой стадии реализован механизм <<стоп-сигнала>>, который останавливает работу стадии до тех пор, пока она не получит сигнал продолжения работы:
+\begin{itemize}
+    \item стадия может встать в ожидание, если она подала запрос на вычитание и находится в очереди ожидания;
+    \item если стадия находится в очереди ожидания, то на стадии после неё подаётся <<пузырь>> --- сигнал \texttt{valid\_out = 0}, который не останавливает работу следующей стадии, но сигнализирует ей о том, что осмысленная обработка данных на этой стадии не ведётся;
+    \item на все стадии, которые находятся до ожидающей стадии, подаётся сигнал \texttt{stall\_in = 1}, который останавливает изменение регистров и, следовательно, выполнение вычислений, что позволяет избежать потери данных до возобновления работы ожидающей стадии.
+\end{itemize}
+
+Код минорных стадий квадратного корня представлен в листингах \ref{lst:sqrt_minor_stage_0} и \ref{lst:sqrt_minor_stage_1}, мажорной стадии, которая использует эти минорные стадии, --- в листинге \ref{lst:sqrt_major_stage}, <<фасадной>> стадии, которая использует мажорные стадии, --- в листинге \ref{lst:sqrt_stage}, а код модуля квадратного корня, который вкладывает в себя разделяемые ресурсы и необходимую логику, --- в листинге \ref{lst:sqrt} приложения \ref{app:listings}.
+
+\subsubsection{Модуль кубического корня}
+
+Модуль вычисления кубического корня берёт за основу алгоритм, который описан блок-схемой на рисунке \ref{fig:cbrt_algorithm} приложения \ref{app:algorithms}.
+
+На рисунке \ref{fig:major_pipelined_cbrt} представлена структурная схема конвейерной реализации модуля вычисления кубического корня. Она состоит из 6 мажорных стадий, каждая из которых сама является конвейером из четырёх стадний, как показано на рисунке \ref{fig:minor_pipelined_cbrt}. 
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+
+\node[io] (in) {\textbf{Inputs}\\ \texttt{x[15:0]}\\ \texttt{start}};
+
+\node[stage, right=0.65cm of in] (s0) {
+    \textbf{M-Stage 0}\\[2pt]
+    \scriptsize Step for $s = 15$
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{M-Stage 1}\\[2pt]
+    \scriptsize Step for $s = 12$
+};
+\node[reg, right=0.22cm of s1] (r1) {\rotatebox{90}{\scriptsize\textbf{Reg 1}}};
+
+\node[stage, right=0.3cm of r1] (s2) {
+    \textbf{M-Stage 2}\\[2pt]
+    \scriptsize Step for $s = 9$
+};
+\node[reg, right=0.22cm of s2] (r2) {\rotatebox{90}{\scriptsize\textbf{Reg 2}}};
+
+\draw[->, thick] (in) -- (s0);
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+\draw[->, thick] (s1) -- (r1);
+\draw[->, thick] (r1) -- (s2);
+\draw[->, thick] (s2) -- (r2);
+
+\node[stage, below=1.6cm of s0] (s3) {
+    \textbf{M-Stage 3}\\[2pt]
+    \scriptsize Step for $s = 6$
+};
+\node[reg, right=0.22cm of s3] (r3) {\rotatebox{90}{\scriptsize\textbf{Reg 3}}};
+
+\node[stage, right=0.3cm of r3] (s4) {
+    \textbf{M-Stage 4}\\[2pt]
+    \scriptsize Step for $s = 3$
+};
+\node[reg, right=0.22cm of s4] (r4) {\rotatebox{90}{\scriptsize\textbf{Reg 4}}};
+
+\node[stage, right=0.3cm of r4] (s5) {
+    \textbf{M-Stage 5}\\[2pt]
+    \scriptsize Step for $s = 0$
+};
+\node[reg, right=0.22cm of s5] (r5) {\rotatebox{90}{\scriptsize\textbf{Reg 5}}};
+
+\node[io, right=0.65cm of r5] (out) {
+    \textbf{Outputs}\\
+    \texttt{y[15:0]}\\
+    \texttt{done}
+};
+
+\draw[->, thick] (s3) -- (r3);
+\draw[->, thick] (r3) -- (s4);
+\draw[->, thick] (s4) -- (r4);
+\draw[->, thick] (r4) -- (s5);
+\draw[->, thick] (s5) -- (r5);
+\draw[->, thick] (r5) -- (out);
+
+\draw[->, thick] (r2.east) -- ++(0.45,0) |- ([xshift=-0.35cm, yshift=.8cm]s3.north west) |- (s3.west);
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации мажорных стадий вычисления кубического корня.}
+\label{fig:major_pipelined_cbrt}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\small,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=blue!75!black, fill=blue!8,
+        thick, minimum width=2.2cm, minimum height=1.85cm, align=center
+    },
+    reg/.style={
+        rectangle, draw=orange!85!black, fill=orange!15,
+        thick, minimum width=0.42cm, minimum height=1.85cm, align=center
+    },
+    io/.style={
+        rectangle, rounded corners=2pt, draw=gray!70!black, fill=gray!10,
+        thick, minimum width=1.4cm, minimum height=1.85cm, align=center
+    },
+    lbl/.style={font=\sffamily\scriptsize, align=center},
+]
+
+\node[stage] (s0) {
+    \textbf{$\mu$-Stage 0}\\[2pt]
+    \scriptsize Shift y
+};
+\node[reg, right=0.22cm of s0] (r0) {\rotatebox{90}{\scriptsize\textbf{Reg 0}}};
+
+\node[stage, right=0.3cm of r0] (s1) {
+    \textbf{$\mu$-Stage 1}\\[2pt]
+    \scriptsize Multiply $y$ by 3\\
+    \scriptsize with stall
+};
+\node[reg, right=0.22cm of s1] (r1) {\rotatebox{90}{\scriptsize\textbf{Reg 1}}};
+
+\node[stage, right=0.3cm of r1] (s2) {
+    \textbf{$\mu$-Stage 2}\\[2pt]
+    \scriptsize Multiply $y + 1$\\
+    \scriptsize by \texttt{b\_buf} with st.
+};
+\node[reg, right=0.22cm of s2] (r2) {\rotatebox{90}{\scriptsize\textbf{Reg 2}}};
+
+\node[stage, right=0.3cm of r2] (s3) {
+    \textbf{$\mu$-Stage 3}\\[2pt]
+    \scriptsize Conditional sub\\
+    \scriptsize of \texttt{b\_buf} with st.
+};
+
+\draw[->, thick] (s0) -- (r0);
+\draw[->, thick] (r0) -- (s1);
+\draw[->, thick] (s1) -- (r1);
+\draw[->, thick] (r1) -- (s2);
+\draw[->, thick] (s2) -- (r2);
+\draw[->, thick] (r2) -- (s3);
+
+\node[
+    draw=black!80,
+    rounded corners=5pt,
+    thick,
+    dashed,
+    inner sep=0.32cm,
+    fit=(s0) (r0) (s1) (r1) (s2) (r2) (s3)
+] (mstage) {};
+
+\node[
+    above=-0.16cm of mstage.north,
+    fill=white,
+    inner xsep=5pt,
+    inner ysep=1pt,
+    font=\sffamily\small\bfseries
+] {M-Stage i};
+
+\draw[->, thick] ([xshift=-0.65cm]mstage.west) node[left, lbl] {In} -- (mstage.west);
+\draw[->, thick] (mstage.east) -- ([xshift=0.65cm]mstage.east) node[right, lbl] {Out};
+
+\end{tikzpicture}
+\caption{Структурная схема конвейерной реализации одной мажорной стадии вычисления кубического корня.}
+\label{fig:minor_pipelined_cbrt}
+\end{figure}
+
+Интерфейс минорной стадии 0 имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{b\_buf\_in} --- входной буферный операнд;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{b\_buf\_out} --- выходной буферный операнд;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс минорных стадий 1, 2 имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{b\_buf\_in} --- входной буферный операнд;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+        \item \texttt{done\_mul} --- сигнал готовности результата умножения;
+        \item \texttt{c\_mul\_res} --- результат умножения
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{b\_buf\_out} --- выходной буферный операнд;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий;
+        \item \texttt{a\_mul\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_mul\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_mul} --- сигнал начала умножения.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс минорной стадии 3 имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{b\_buf\_in} --- входной буферный операнд;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+        \item \texttt{done\_sub} --- сигнал готовности результата умножения;
+        \item \texttt{x\_sub\_res} --- результат умножения
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{b\_buf\_out} --- выходной буферный операнд;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_sub} --- сигнал начала умножения;
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{S\_VAL} --- номер сдвига значения $b$.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс мажорной стадии имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x\_in} --- входной операнд;
+        \item \texttt{y\_in} --- входной промежуточный результат;
+        \item \texttt{valid\_in} --- сигнал валидности входных данных;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+        \item \texttt{done\_sub} --- сигнал готовности результата умножения;
+        \item \texttt{x\_sub\_res} --- результат умножения;
+        \item \texttt{done\_mul} --- сигнал готовности результата умножения;
+        \item \texttt{c\_mul\_res} --- результат умножения;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{x\_out} --- выходной операнд;
+        \item \texttt{y\_out} --- выходной промежуточный результат;
+        \item \texttt{valid\_out} --- сигнал валидности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_sub} --- сигнал начала умножения;
+        \item \texttt{a\_mul\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_mul\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_mul} --- сигнал начала умножения;
+    \end{itemize}
+    \item параметры:
+    \begin{itemize}
+        \item \texttt{S\_VAL} --- номер сдвига значения $b$ для минорной стадии 3.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс <<фасадной>> стадии имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x} --- входной операнд;
+        \item \texttt{start} --- сигнал начала вычисления;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{stall\_in} --- сигнал приостановки текущей стадии;
+        \item \texttt{done\_sub} --- сигнал готовности результата умножения;
+        \item \texttt{x\_sub\_res} --- результат умножения;
+        \item \texttt{done\_mul} --- сигнал готовности результата умножения;
+        \item \texttt{c\_mul\_res} --- результат умножения;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{y} --- результат применения корневой функции;
+        \item \texttt{done} --- сигнал готовности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий;
+        \item \texttt{x\_sub\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_sub\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_sub} --- сигнал начала умножения;
+        \item \texttt{a\_mul\_arg} --- аргумент 1 для умножения;
+        \item \texttt{b\_mul\_arg} --- аргумент 2 для умножения;
+        \item \texttt{start\_mul} --- сигнал начала умножения.
+    \end{itemize}
+\end{itemize}
+
+Интерфейс модуля кубического корня имеет следующий вид:
+\begin{itemize}
+    \item входные порты:
+    \begin{itemize}
+        \item \texttt{x} --- входной операнд;
+        \item \texttt{start} --- сигнал начала вычисления;
+        \item \texttt{clk} --- тактовый сигнал;
+        \item \texttt{reset} --- сигнал сброса;
+    \end{itemize}
+    \item выходные порты:
+    \begin{itemize}
+        \item \texttt{y} --- результат применения корневой функции;
+        \item \texttt{done} --- сигнал готовности выходных данных;
+        \item \texttt{stall\_out} --- сигнал приостановки предыдущих стадий.
+    \end{itemize}
+\end{itemize}
+
+Каждая мажорная стадия может обратиться к разделяемым ресурсам, которыми являются модули сумматора и умножения, для выполнения вычитания и умножения соответственно. Поскольку в один такт может быть обработан только один запрос на вычитание и один запрос на умножение, то для синхронизации доступа к этим ресурсам используются \textit{две аппаратные очереди} в совокупности с \textit{регистрами отложенной записи}.
+
+Логика синхронизации доступа к разделяемым ресурсам аналогична описанной в разделе \ref{sec:sqrt_module}. Код минорных стадий кубического корня представлен в листингах \ref{lst:cbrt_minor_stage_0}, \ref{lst:cbrt_minor_stage_1}, \ref{lst:cbrt_minor_stage_2} и \ref{lst:cbrt_minor_stage_3}, мажорной стадии, которая использует эти минорные стадии, --- в листинге \ref{lst:cbrt_major_stage}, <<фасадной>> стадии, которая использует мажорные стадии, --- в листинге \ref{lst:cbrt_stage}, а код модуля кубического корня, который включает в себя разделяемые ресурсы и необходимую логику, --- в листинге \ref{lst:cbrt} приложения \ref{app:listings}.
