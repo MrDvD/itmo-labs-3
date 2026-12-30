@@ -1,0 +1,15 @@
+{
+  "signal": [
+    { "name": "clk", "wave": "P......." },
+    { "name": "cyc", "wave": "010.10.." },
+    { "name": "stb", "wave": "010.10.." },
+    { "name": "we",  "wave": "010....." },
+    { "name": "adr", "wave": "=4=..=5=..", "data": ["0x24", "0x30"] },
+    { "name": "dat_o", "wave": "=4=.....", "data": ["op_a"] },
+    { "name": "dat_i", "wave": ".....=5=..", "data": ["res"] },
+    { "name": "ack", "wave": "0.10..10" }
+  ],
+  "head": {
+    "text": "Wishbone Classic: WRITE (0x24) & READ (0x30)"
+  }
+}

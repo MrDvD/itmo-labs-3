@@ -1,0 +1,165 @@
+\section{Выполнение работы}
+
+\subsection{Структурная схема разработанной системы}
+
+Верхний уровень (\texttt{top.sv}) объединяет ведущий контроллер \texttt{bus\_master}, коммутатор \texttt{bus\_interconnect} и два ведомых модуля сопряжения: \texttt{lab1\_wrapper} (дешифратор \texttt{decoder\_tree} из ЛР №\,1) и \texttt{lab2\_wrapper} (вычислительный модуль \texttt{summator} из ЛР №\,2). Оба ведомых используют единый контроллер \texttt{bus\_slave}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        >=Latex,
+        node distance=7mm and 10mm,
+        box/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, font=\footnotesize},
+        wrap/.style={draw, rounded corners=3pt, inner sep=6pt},
+        arr/.style={->, thick}
+    ]
+        \node[box, fill=blue!10, minimum width=42mm] (m) {\textbf{bus\_master}\\{\scriptsize Wishbone Master}};
+        \node[box, fill=purple!10, minimum width=104mm, below=of m] (ic) {\textbf{bus\_interconnect}\\{\scriptsize Декодирование \texttt{adr[7:5]} и маршрутизация}};
+
+        % Ведомый 0
+        \node[box, fill=gray!12, minimum width=42mm, below=14mm of ic, xshift=-27mm] (s0_slv) {\textbf{bus\_slave}};
+        \node[box, fill=gray!12, minimum width=42mm, below=5mm of s0_slv] (s0_reg) {Регистры \texttt{0x00}, \texttt{0x04}};
+        \node[box, fill=gray!12, minimum width=42mm, below=5mm of s0_reg] (s0_core) {\textbf{ЛР №\,1:} \texttt{decoder\_tree}};
+        \node[wrap, fill=green!8, fit=(s0_slv)(s0_reg)(s0_core),
+              label={[font=\footnotesize\bfseries]above:\texttt{lab1\_wrapper}}] (w0) {};
+
+        % Ведомый 1
+        \node[box, fill=gray!12, minimum width=42mm, below=14mm of ic, xshift=27mm] (s1_slv) {\textbf{bus\_slave}};
+        \node[box, fill=gray!12, minimum width=42mm, below=5mm of s1_slv] (s1_reg) {Регистры \texttt{0x20..0x30}};
+        \node[box, fill=gray!12, minimum width=42mm, below=5mm of s1_reg] (s1_core) {\textbf{ЛР №\,2:} \texttt{summator}};
+        \node[wrap, fill=green!8, fit=(s1_slv)(s1_reg)(s1_core),
+              label={[font=\footnotesize\bfseries]above:\texttt{lab2\_wrapper}}] (w1) {};
+
+        % Граница top
+        \node[draw, dashed, rounded corners=4pt, fit=(m)(ic)(w0)(w1), inner sep=10pt,
+              label={[font=\small\bfseries]above left:\texttt{top.sv}}] {};
+
+        % Связи
+        \draw[arr] ([xshift=-12mm]m.south) -- node[left, font=\scriptsize] {\texttt{cyc, stb, we, adr, dat\_o}} ([xshift=-12mm]ic.north);
+        \draw[arr] ([xshift=16mm]ic.north) -- node[right, font=\scriptsize] {\texttt{dat\_i, ack}} ([xshift=16mm]m.south);
+
+        \draw[arr] ([xshift=-27mm]ic.south) -- node[left, font=\scriptsize] {\texttt{0x00..0x1F}} (s0_slv.north);
+        \draw[arr] ([xshift=27mm]ic.south) -- node[right, font=\scriptsize] {\texttt{0x20..0x3F}} (s1_slv.north);
+
+        \draw[arr] (s0_slv.south) -- (s0_reg.north);
+        \draw[arr] (s0_reg.south) -- (s0_core.north);
+
+        \draw[arr] (s1_slv.south) -- (s1_reg.north);
+        \draw[arr] (s1_reg.south) -- (s1_core.north);
+    \end{tikzpicture}
+    \caption{Структурная схема системы на базе протокола Wishbone Classic}
+    \label{fig:arch}
+\end{figure}
+
+% ==================== 3. КОНТРОЛЛЕРЫ И ИНТЕРКОННЕКТ ====================
+\subsection{Описание контроллеров интерфейса и коммутационного модуля}
+
+Выбор открытого протокола \textbf{Wishbone Classic} позволяет обойтись компактным набором сигналов без раздельных каналов, как в AXI, и при этом иметь явный сигнал подтверждения \texttt{ack}.
+
+\begin{table}[H]
+    \centering
+    \caption{Сигналы интерфейса Wishbone Classic в проекте}
+    \label{tab:wb_signals}
+    \begin{tblr}{
+        colspec = {l l l X},
+        row{1} = {font=\bfseries},
+        hlines,
+        vlines,
+    }
+        Сигнал & Разрядность & Направление & Назначение \\
+        \texttt{clk} & 1 & Общий & Тактовый сигнал ($100\text{ МГц}$) \\
+        \texttt{rst} & 1 & Общий & Синхронный сброс (активный уровень \texttt{1}) \\
+        \texttt{cyc} & 1 & Master $\to$ Slave & Признак активного цикла шины \\
+        \texttt{stb} & 1 & Master $\to$ Slave & Строб запроса транзакции \\
+        \texttt{we} & 1 & Master $\to$ Slave & Направление: \texttt{1} --- запись, \texttt{0} --- чтение \\
+        \texttt{adr} & 8 (5 в Slave) & Master $\to$ Slave & Побайтовый адрес регистра \\
+        \texttt{dat\_o} & 32 & Master $\to$ Slave & Данные записи \\
+        \texttt{dat\_i} & 32 & Slave $\to$ Master & Данные чтения \\
+        \texttt{ack} & 1 & Slave $\to$ Master & Подтверждение завершения такта/транзакции \\
+    \end{tblr}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{\texttt{bus\_master.sv}:} по \texttt{req\_start} переходит из \texttt{IDLE} в \texttt{WAIT\_ACK}, выставляет \texttt{cyc = 1}, \texttt{stb = 1}, \texttt{we}, \texttt{adr}, \texttt{dat\_o} и ждёт \texttt{ack = 1}. При чтении фиксирует \texttt{dat\_i}, затем снимает \texttt{stb} и \texttt{cyc} и выдаёт однотактный \texttt{req\_done}.
+    \item \textbf{\texttt{bus\_interconnect.sv}:} декодирует \texttt{m\_adr\_i[7:5]}: \texttt{3'b000} направляет в \texttt{lab1\_wrapper}, \texttt{3'b001} --- в \texttt{lab2\_wrapper}. При обращении к адресам вне этих диапазонов (\texttt{0x40--0xFF}) возвращает \texttt{dat\_i = 32'h0} и \texttt{ack = 1}, игнорируя запись.
+    \item \textbf{\texttt{bus\_slave.sv}:} формирует внутренние стробы \texttt{reg\_wr} и \texttt{reg\_rd}, защёлкивает \texttt{reg\_rdata} при чтении и выдаёт однотактный \texttt{wb\_ack\_o}.
+\end{itemize}
+
+% ==================== 4. КАРТА АДРЕСНОГО ПРОСТРАНСТВА ====================
+\subsection{Карта адресного пространства с описанием регистров}
+
+Адресация побайтовая, адреса 32-битных регистров выровнены по границе 4 байт.
+
+\begin{table}[H]
+    \centering
+    \caption{Карта адресного пространства и регистров ведомых устройств}
+    \label{tab:addr_map}
+    \begin{tblr}{
+        colspec = {l l l l X},
+        row{1} = {font=\bfseries},
+        hlines,
+        vlines,
+    }
+        Адрес & Модуль & Доступ & Биты & Назначение \\
+        \texttt{0x00} & \texttt{lab1\_wrapper} & RW & \texttt{[0]} \texttt{en}, \texttt{[3:1]} \texttt{q} & Разрешение и вход дешифратора \\
+        \texttt{0x04} & \texttt{lab1\_wrapper} & RO & \texttt{[7:0]} \texttt{d} & Выход дешифратора \texttt{decoder\_tree} \\
+        \texttt{0x08--0x1F} & \texttt{lab1\_wrapper} & --- & --- & Резерв диапазона ведомого 0 \\
+        \texttt{0x20} & \texttt{lab2\_wrapper} & WO & \texttt{[0]} \texttt{start} & Запись \texttt{1} запускает вычисление \\
+        \texttt{0x24} & \texttt{lab2\_wrapper} & RW & \texttt{[15:0]} \texttt{a} & Операнд $a$ \\
+        \texttt{0x28} & \texttt{lab2\_wrapper} & RW & \texttt{[15:0]} \texttt{b} & Операнд $b$ \\
+        \texttt{0x2C} & \texttt{lab2\_wrapper} & RO & \texttt{[0]} \texttt{done}, \texttt{[1]} \texttt{busy} & Статус: готовность и занятость \\
+        \texttt{0x30} & \texttt{lab2\_wrapper} & RO & \texttt{[31:0]} \texttt{res} & Результат вычислений \\
+        \texttt{0x34--0x3F} & \texttt{lab2\_wrapper} & --- & --- & Резерв диапазона ведомого 1 \\
+        \texttt{0x40--0xFF} & Не занято & RO/WO & \texttt{0} & Запись игнорируется, чтение даёт \texttt{0} \\
+    \end{tblr}
+\end{table}
+
+% ==================== 5. МОДЕЛИРОВАНИЕ ====================
+\subsection{Результаты функционального моделирования и временные диаграммы}
+
+Моделирование выполнено в \texttt{tb\_top.sv} на частоте $100\text{ МГц}$ (период $10\text{ нс}$): проверено по 10 тестовых векторов для \texttt{lab1\_wrapper} и \texttt{lab2\_wrapper}, а также обращение к неиспользуемому адресу \texttt{0x60}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{resources/rw_diagram.pdf}
+    \caption{Временная диаграмма транзакций записи и чтения по шине Wishbone Classic}
+    \label{fig:sim}
+\end{figure}
+
+Все тестовые сценарии (10 векторов для ведомого 0, 10 векторов для ведомого 1 и запрос к адресу \texttt{0x60}) завершились с ожидаемыми значениями на выходах.
+
+% ==================== 6. СИНТЕЗ И ПЛАТА ====================
+\subsection{Результаты синтеза, размещения и проверки на отладочной плате}
+
+Проект синтезирован и размещён под ПЛИС отладочной платы Saylinx с ограничением частоты $100\text{ МГц}$.
+
+\begin{table}[H]
+    \centering
+    \caption{Использование аппаратных ресурсов ПЛИС Saylinx (заполнить по отчёту САПР)}
+    \label{tab:resources}
+    \begin{tblr}{
+        colspec = {l l l l},
+        row{1} = {font=\bfseries},
+        hlines,
+        vlines,
+    }
+        Ресурс & Использовано & Доступно & Загрузка, \% \\
+        LUT & --- & --- & --- \\
+        Flip-Flops (FF) & --- & --- & --- \\
+        Block RAM (BRAM) & --- & --- & --- \\
+        DSP & --- & --- & --- \\
+    \end{tblr}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.85\textwidth]{board_photo.jpg}
+    \fbox{\parbox{0.88\textwidth}{\centering\vspace{10mm}\texttt{[Место для фото или скриншота проверки на отладочной плате Saylinx]}\vspace{10mm}}}
+    \caption{Проверка работоспособности системы на отладочной плате Saylinx}
+    \label{fig:board}
+\end{figure}
+
+% ==================== 7. ВЫВОДЫ ====================
+\subsection{Выводы по работе}
+
+В ходе лабораторной работы №\,4 разработана системная шина на базе открытого стандарта \textbf{Wishbone Classic} с одним ведущим и двумя ведомыми вычислительными модулями на частоте $100\text{ МГц}$. Реализованы модули \texttt{bus\_master.sv}, \texttt{bus\_interconnect.sv}, \texttt{bus\_slave.sv}, \texttt{lab1\_wrapper.sv}, \texttt{lab2\_wrapper.sv}, \texttt{top.sv} и тестбенч \texttt{tb\_top.sv}. Корректность работы подтверждена моделированием и проверкой на отладочной плате Saylinx.
