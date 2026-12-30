@@ -1,0 +1,4 @@
+report:
+    dir: report
+    name: main
+random_state: 132547
