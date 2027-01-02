@@ -45,27 +45,89 @@
     \item \texttt{G3} (итоговая оценка) --- числовой признак, который может быть индикатором академической успеваемости и мотивации студентов;
     \item \texttt{famsup} (поддержка семьи) --- категориальный признак, который может влиять на желание студентов продолжать образование;
     \item \texttt{schoolsup} (поддержка школы) --- категориальный признак, который может отражать доступность ресурсов и поддержки для студентов;
-    \item \texttt{studytime} (время, затраченное на учебу) --- числовой признак, который может быть связан с академической мотивацией;
     \item \texttt{higher} (желание получить высшее образование) --- категориальный признак, который может быть связан с академическими амбициями студентов.
 \end{itemize}
 
-\subsubsection{Предобработка данных}
+\subsubsection{EDA и предобработка данных}
 
-Очистка пропусков, шума, аномалий\dots
+Убедимся, что в данных нет пропусков, при помощи скрипта, который приведён в листинге \ref{lst:check-missing-values}. Если они есть, то данный отчёт не скомпилируется.
 
-\subsubsection{Обучение и сравнение моделей}
+\begin{code}
+\caption{Проверка наличия пропусков в исходных данных.}
+\label{lst:check-missing-values}
+\begin{minted}{python}
+if df.isna().sum().sum() > 0:
+    raise ValueError("Found unhandled missing values.")
+\end{minted}
+\end{code}
 
-Посчитать RMSE у моей реализации случайного леса и у реализации из \texttt{sklearn}. Результаты представлены на рисунке~\ref{fig:my_random_forest_vs_sklearn_random_forest}.
+Далее изучим распределения величин, которые будут участвовать в обучении модели. Графики распределений приведены на рисунках \ref{fig:numeric-distributions} и \ref{fig:categorial-distributions}.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=.8\textwidth]{pics/distributions_01.pdf}
+    \caption{Распределения числовых признаков в датасете.}
+    \label{fig:numeric-distributions}
+\end{figure}
 
 \begin{figure}
     \centering
-    % \includegraphics[width=0.8\textwidth]{images/my_random_forest_vs_sklearn_random_forest.png}
-    \caption{Сравнение метрик на тестовой выборке у \texttt{MyRandomForest} и \texttt{RandomForestClassifier}}
+    \includegraphics[width=.8\textwidth]{pics/classes_distribution_01.pdf}
+    \caption{Соотношения категориальных признаков в датасете.}
+    \label{fig:categorial-distributions}
+\end{figure}
+
+На рисунке \ref{fig:numeric-distributions} видно, что \texttt{absences} имеет выбросы. Однако на случайный лес и градиентный бустинг они не должны повлиять: для сплитов важно отношение порядка, а не абсолютные значения величин.
+
+На рисунке \ref{fig:categorial-distributions} у таргета наблюдается дисбаланс классов. Если классам 3, 4 не добавлять веса, то модель практически всегда будет предсказывать классы 1, 2.
+
+Для завершения предобработки данных преобразуем категориальные признаки в числовые, как это сделано в листинге \ref{lst:categorical-to-numeric}.
+
+\begin{code}
+\caption{Преобразование категориальных признаков в числовые.}
+\label{lst:categorical-to-numeric}
+\begin{minted}{python}
+X = pd.get_dummies(X).copy()
+\end{minted}
+\end{code}
+
+\subsubsection{Обучение и сравнение моделей}
+
+Для обучения моделей случайного леса разобьём датасет на обучающую и тестовую выборки в соотношении 80\% на 20\%. После обучения моделей посчитаем метрику RMSE на тестовой выборке. Скрипт представлен в листинге \ref{lst:my-random-forest-vs-sklearn-random-forest}.
+
+\begin{code}
+\caption{Обучение и проверка качества моделей случайного леса.}
+\label{lst:my-random-forest-vs-sklearn-random-forest}
+\begin{minted}{python}
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=random_state)
+
+my_forest = MyRandomForest()
+t0_my = time.perf_counter()
+my_forest.fit(X_train, y_train)
+t1_my = time.perf_counter()
+y_pred_my = my_forest.predict(X_test)
+rmse_my = root_mean_squared_error(y_test, y_pred_my)
+
+t0_their = time.perf_counter()
+their_forest = DecisionTreeClassifier()
+their_forest.fit(X_train, y_train)
+t1_their = time.perf_counter()
+y_pred_their = their_forest.predict(X_test)
+rmse_their = root_mean_squared_error(y_test, y_pred_their)
+\end{minted}
+\end{code}
+
+Результаты проверки качества моделей представлены на рисунке~\ref{fig:my_random_forest_vs_sklearn_random_forest}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\textwidth]{pics/forests_comparison.pdf}
+    \caption{Сравнение метрик на тестовой выборке у реализаций случайного леса.}
     \label{fig:my_random_forest_vs_sklearn_random_forest}
 \end{figure}
 
 На основании рисунка~\ref{fig:my_random_forest_vs_sklearn_random_forest} можно сделать следующие выводы:
 \begin{itemize}
     \item время обучения --- какое оно?
-    \item RMSE --- какое оно?
+    \item Macro Average --- какое оно?
 \end{itemize}

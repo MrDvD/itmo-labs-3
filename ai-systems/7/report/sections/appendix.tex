@@ -5,6 +5,62 @@
 \caption{Реализация класса \texttt{MyRandomForest}.}
 \label{lst:my_random_forest}
 \begin{minted}{python}
-# ...
+class MyRandomForest(BaseEstimator):
+    def __init__(
+        self,
+        n_estimators: int = 100,
+        max_features: int | None = None,
+        max_depth: int | None = None,
+        min_samples_split: int = 2,
+        min_samples_leaf: int = 1,
+        random_state: int | None = None,
+    ):
+        self.n_estimators = n_estimators
+        self.max_features = max_features
+        self.max_depth = max_depth
+        self.min_samples_split = min_samples_split
+        self.min_samples_leaf = min_samples_leaf
+        self.random_state = random_state
+        self.trees: List[DecisionTreeClassifier] = []
+
+    def fit(self, X: DataFrame, y: DataFrame) -> None:
+        self.trees = []
+        for i in range(self.n_estimators):
+            random_state = self.random_state + i if self.random_state is not None else None
+            X_boot = X.sample(
+                n=len(X),
+                replace=True,
+                random_state=random_state
+            )
+            y_boot = y.loc[X_boot.index]
+            tree = DecisionTreeClassifier(
+                max_features=self.max_features,
+                max_depth=self.max_depth,
+                min_samples_split=self.min_samples_split,
+                min_samples_leaf=self.min_samples_leaf,
+                random_state=random_state,
+            )
+            tree.fit(X_boot, y_boot)
+            self.trees.append(tree)
+
+    def predict_proba(self, X: DataFrame) -> DataFrame:
+        classes = self.trees[0].classes_
+        per_class_means = {}
+
+        for c_idx, cls in enumerate(classes):
+            cols = [
+                pd.Series(
+                    pd.DataFrame(tree.predict_proba(X)).iloc[:, c_idx].to_numpy(),
+                    index=X.index,
+                )
+                for tree in self.trees
+            ]
+            per_class_means[cls] = pd.concat(cols, axis=1).mean(axis=1)
+
+        return pd.DataFrame(per_class_means, index=X.index)
+
+    def predict(self, X: DataFrame) -> Series:
+        proba_df = self.predict_proba(X)
+        return proba_df.idxmax(axis=1)
 \end{minted}
 \end{code}
